@@ -1,0 +1,164 @@
+:root {
+  --office-gap: 8px;
+  --office-radius: 6px;
+  --office-action-height: 36px;
+  --office-dialog-radius: 10px;
+  --office-hint-size: 12px;
+  --office-brand-font: "Outfit", system-ui, sans-serif;
+  --office-brand-weight: 700;
+}
+.office-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--office-gap);
+  min-height: var(--office-action-height);
+}
+.office-setting :is(select, input):focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+
+.palette-button kbd,
+.palette-shortcut {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.palette-input {
+  flex: none;
+  margin: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--office-radius);
+  font: inherit;
+  font-size: 14px;
+}
+
+.palette-input:focus {
+  outline: 2px solid var(--accent-2);
+  outline-offset: -1px;
+}
+
+.palette-list {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: default;
+}
+
+.palette-item.active {
+  background: var(--info-bg);
+}
+
+.palette-item.disabled {
+  color: var(--strong-line);
+}
+
+.palette-group {
+  flex: none;
+  width: 4em;
+  color: var(--muted-2);
+  font-size: var(--office-hint-size);
+}
+
+.palette-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-empty {
+  padding: 12px 8px;
+  color: var(--muted-2);
+}
+
+.palette-hint {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--muted-2);
+  font-size: var(--office-hint-size);
+}
+
+.office-hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  pointer-events: none;
+  max-width: calc(100vw - 12px);
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--office-radius);
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 3px 10px var(--shadow-soft);
+  font: inherit;
+  font-size: var(--office-hint-size);
+}
+.office-hint:not(:popover-open) { display: none; }
+.office-hint:popover-open { display: flex; align-items: center; gap: 10px; }
+.office-hint kbd {
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.panel-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* 一覧をスクロールしても境界線は動かさず、表の幅も消費しない。 */
+.sidebar-resizer {
+  position: relative;
+  left: auto;
+  flex: none;
+  margin: 0 -4px;
+}
+
+.panel-resizer:hover,
+.panel-resizer:focus-visible,
+.panel-resizer:active {
+  outline: none;
+  background: linear-gradient(to right, transparent 3px, var(--accent-2, var(--accent)) 3px, var(--accent-2, var(--accent)) 5px, transparent 5px);
+}
+
+/* 引っ張っているあいだは、表の上でも同じカーソルにし、文字を選ばない */
+body.resizing-panel {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.office-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--office-gap);
+}

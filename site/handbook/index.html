@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vleet ハンドブック</title>
+<link rel="icon" href="../assets/icons/32.png">
+<link rel="stylesheet" href="handbook.css">
+</head>
+<body id="top">
+<header><a href="../" aria-label="Vleetを開く"><img src="../assets/icons/128.png" alt="" width="36" height="36">Vleet</a>ハンドブック</header>
+<div class="layout">
+<nav aria-label="目次">
+  <strong>目次</strong>
+  <ol>
+    <li><a href="#write">文章を書く</a></li>
+    <li><a href="#style">見た目を整える</a></li>
+    <li><a href="#save">保存して開き直す</a></li>
+    <li><a href="#share">PDF・Wordで渡す</a></li>
+  </ol>
+  <a href="#tips">困ったとき</a>
+</nav>
+<main>
+<h1>はじめての Vleet</h1>
+<p>短いお知らせを一つ作ってみましょう。文字の大きさや太字はボタンで変えられます。書き方のルールを覚える必要はありません。</p>
+<figure class="example">
+  <figcaption>できあがりの例</figcaption>
+  <p>読書会のお知らせ</p>
+  <p>土曜日の<strong>午後2時</strong>に、図書館の入口で会いましょう。</p>
+</figure>
+<section id="write">
+<h2>1　文章を書く</h2>
+<p>Vleetの起動画面で「新規作成」を押します。すでに文書を開いているときは、画面上部の「＋」で新しい文書を作れます。</p>
+<ol>
+  <li>最初の行に「読書会のお知らせ」と入力します。</li>
+  <li>日本語の変換を確定したあと、<kbd>Enter</kbd> を押して次の段落へ移ります。</li>
+  <li>「土曜日の午後2時に、図書館の入口で会いましょう。」と入力します。</li>
+</ol>
+<p class="note">同じ段落で行だけ変えるときは、<kbd>Shift</kbd> を押しながら <kbd>Enter</kbd> を押します。</p>
+</section>
+<section id="style">
+<h2>2　見た目を整える</h2>
+<p>右側の「スタイル」を使います。見当たらないときは、画面右上のいちばん端にあるパネルのボタンを押してください。</p>
+<ol>
+  <li>「読書会のお知らせ」の行をクリックし、<strong>「タイトル」</strong>を押します。行全体が大きくなります。</li>
+  <li>本文の「午後2時」だけをドラッグして選び、<strong>「B」</strong>を押します。</li>
+  <li>本文の外をクリックして、仕上がりを確認します。</li>
+</ol>
+<p>編集中に <code>#</code> や <code>**</code> が見えても、そのままで大丈夫です。これらは見出しや太字を表す記号です。「プレビュー」がオンなら、別の段落に移ると書式が反映されます。</p>
+<figure>
+  <a href="editor.jpg" target="_blank" rel="noopener"><img src="editor.jpg" width="1280" height="720" alt="サンプルの編集画面。上部に保存とプレビュー、左側にファイルと目次、右側にスタイルがあります。"></a>
+  <figcaption>編集画面の例。画像を押すと別のタブで拡大できます。</figcaption>
+</figure>
+</section>
+<section id="save">
+<h2>3　保存して開き直す</h2>
+<p><strong>原稿は自分で保存します。</strong> 文書名の横の「*」は、まだ保存していない変更がある印です。</p>
+<h3>このブラウザで続きを書く</h3>
+<ol>
+  <li>右上の「保存」の横にある下向きの矢印を押し、<strong>「ブラウザに保存」</strong>を選びます。</li>
+  <li>文書名を「読書会のお知らせ」にして「保存」を押します。画面上部に「ブラウザ内」と表示されます。</li>
+  <li>左上のVleetロゴを押して起動画面に戻り、「ブラウザに保存した文書」から同じ名前を選びます。</li>
+</ol>
+<p>次からは「保存」で同じ文書を更新できます。ブラウザのサイトデータを消すと、保存した文書も消えることがあります。</p>
+<h3>パソコンにも残す</h3>
+<p>保存の矢印から「名前を付けて保存」を選び、保存先と名前を決めます。ダウンロードが始まった場合は、ダウンロード先を確認してください。</p>
+<p>名前の末尾の <code>.md</code> は、文章と書式を一緒に残せるMarkdownファイルの目印です。「ファイルを開く」から選ぶと、また編集できます。</p>
+</section>
+<section id="share">
+<h2>4　PDF・Wordで渡す</h2>
+<p>先に原稿を保存してから、「保存」の横の矢印を押します。今回のような短いお知らせなら「目次を付ける」のチェックを外します。</p>
+<ul>
+  <li>印刷したり、見た目を保ったまま配ったりするときは<strong>「PDF で保存」</strong>。</li>
+  <li>相手にも文章を直してもらうときは<strong>「Word で保存」</strong>。</li>
+</ul>
+<p>書き出したファイルは原稿とは別です。あとでVleetで直すときは、ブラウザに保存した文書か <code>.md</code> ファイルを開きます。</p>
+</section>
+<section id="tips">
+<h2>困ったとき</h2>
+<details><summary>文章の一部を探して書き換えたい</summary><p>画面上部の虫眼鏡を押し、上の欄に探したい言葉を入れます。上下の矢印で場所を確認します。検索欄の左の矢印を押して置換欄を開き、新しい言葉を入れ、「置換」を押します。「すべて置換」は書式記号を含む文書全体が対象です。ふだんは <code>.*</code> をオフにして使います。オンにすると、正規表現で検索できます。</p></details>
+<details><summary>使いたい操作が見つからない</summary><p>画面右下のキーボードのボタンか、⌘ K（Windows は Ctrl K）で操作の一覧を開きます。「見出し」「PDF」などと入力して、使いたい操作を選びます。文字を太字にするときは、先に本文で範囲を選んでください。</p></details>
+<details><summary>文書のタブを閉じてしまった</summary><p>「＋」の横の時計のボタンか、起動画面の「閉じたタブを復元」を押します。今の画面を閉じたり再読み込みしたりするまでは、最近閉じた10件を順に戻せます。</p></details>
+<details><summary>保存する前にブラウザが終了した</summary><p>起動画面に「保存していない下書き」があれば、文書名と日時を確認して「復元」を押します。元の文書とは別に開くので、内容を確認してから保存してください。終了直前の編集は残っていないことがあります。</p></details>
+<details><summary>間違えて消してしまった</summary><p>画面上部の左向きの矢印「元に戻す」を押します。戻しすぎたら、隣の「やり直す」を押します。履歴は文書ごとに分かれています。</p></details>
+<details><summary>タイトルを普通の文字に戻したい</summary><p>その行をクリックして、「スタイル」の「本文」を押します。タイトルは文書に一つです。途中の小見出しには「見出し2」を使います。</p></details>
+<details><summary>記号が表示されたままになる</summary><p>画面上部の目のボタンで「プレビュー」をオンにして、別の段落に移ってください。書式を外すには、太字などにした文字を選んで同じボタンをもう一度押します。</p></details>
+<details><summary>ほかの書き方も試したい</summary><p>起動画面の「サンプルを開く」を押すと、長い文書で箇条書きや引用を試せます。左の「サンプル」から議事録や開発メモも開けます。</p></details>
+</section>
+<footer><a href="#top">先頭に戻る ↑</a><a href="../">Vleetを開く →</a></footer>
+</main>
+</div>
+</body>
+</html>

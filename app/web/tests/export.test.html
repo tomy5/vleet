@@ -42,6 +42,12 @@ async function run() {
   }
   let download
   win.HTMLAnchorElement.prototype.click = function() { download = this }
+  async function exportFrom(selector) {
+    download = undefined
+    find(selector).click()
+    for (let i=0; i<600 && (!download || find(selector).disabled); i++) await tick()
+    if (!download || find(selector).disabled) throw Error(selector+' の保存がタイムアウトしました')
+  }
   const toc = find('#includeToc')
   check(toc.checked,'目次の初期状態はオン')
   const setFonts = (heading,body) => {
@@ -56,7 +62,7 @@ async function run() {
   find('#more').click()
   check(!Object.keys(win.VleetFontData).length,'書き出すまでは埋め込み用書体を読み込まない')
   win.alert = message => check(false,message)
-  await find('#pdf').onclick()
+  await exportFrom('#pdf')
   const pdf = await (await fetch(download.href)).blob()
   const contents = await pdf.text()
   check(contents.includes('ZenOldMincho-Bold') && contents.includes('ZenKakuGothicNew-Regular') &&
@@ -66,12 +72,12 @@ async function run() {
     contents.startsWith('%PDF-') && contents.trimEnd().endsWith('%%EOF') &&
     contents.match(/\/Type \/Page\b/g)?.length > 1,'複数ページの PDF を印刷画面なしで生成')
   find('#more').click()
-  await find('#word').onclick()
+  await exportFrom('#word')
   const blob = await (await fetch(download.href)).blob()
   const bytes = new Uint8Array(await blob.arrayBuffer())
   check(download.download === '開発メモ.docx' && bytes[0] === 80 && bytes[1] === 75,'Word ファイル生成')
   setFonts('ゴシック体','ゴシック体')
-  await find('#pdf').onclick()
+  await exportFrom('#pdf')
   const changed = await (await fetch(download.href)).text()
   check(changed.includes('ZenKakuGothicNew-Bold') && changed.includes('ZenKakuGothicNew-Regular') &&
     !changed.includes('ZenOldMincho'),'PDF の再保存で書体変更を反映')
@@ -95,7 +101,7 @@ async function run() {
       find('#more').click()
       toc.click()
       check(find('#options').matches(':popover-open') && toc.checked === include,'目次の切り替え後もメニューを維持')
-      await find(button).onclick()
+      await exportFrom(button)
       check(fonts.heading.name === 'Zen Kaku Gothic New' && fonts.body.name === 'Zen Kaku Gothic New',key+' の書体指定')
       check(source.includes('<nav>') === include && source.includes('VleetSection') === include &&
         source.includes('報告書</h2>') && source.includes('末尾'),key+' 目次'+(include ? 'あり' : 'なし')+'で本文を維持')

@@ -21,11 +21,11 @@ function serializeMarkdown(text:string, previous:string, endings?:string) {
 }
 
 async function writeMarkdown(handle:FileSystemFileHandle, contents:string, previous?:string) {
-  if (previous !== undefined) {
+  async function checkVersion() {
     const current = await readMarkdown(await handle.getFile())
     if (current !== previous) throw Error('File changed')
   }
-  const stream = await handle.createWritable()
-  await stream.write(contents)
-  await stream.close()
+  const check = previous === undefined ? undefined : checkVersion
+  if (check) await check()
+  await VleetUI.writeBrowserFile(handle, contents, check)
 }

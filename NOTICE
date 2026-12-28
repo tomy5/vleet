@@ -1,0 +1,19 @@
+Vleet
+Copyright 2026 tomy5
+
+Vleet and its shared office components are licensed under the Apache License,
+Version 2.0. The Web and PWA builds include the license text in licenses.txt.
+
+Third-party software and fonts retain their respective licenses.
+The distribution includes the following notices under vendor/ and in licenses.txt.
+
+- React, React DOM and Scheduler (REACT-LICENSES.txt)
+- CodeMirror, Lezer, highlight.js and related packages (EDITOR-LICENSES.txt)
+- markdown-it (LICENSE) and its dependencies (THIRD-PARTY.txt)
+- pdfmake and related packages (PDF-LICENSES.txt)
+- docx and related packages (WORD-LICENSES.txt)
+- Inter, JetBrains Mono, Noto Sans JP, Outfit, Zen Kaku Gothic New and
+  Zen Old Mincho (SIL Open Font License 1.1, individual *-LICENSE.txt files)
+
+The application uses subsets for startup and combines font subsets for document
+export. Selected glyphs from Noto Sans JP supplement the Japanese export fonts.

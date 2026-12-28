@@ -1,0 +1,20 @@
+{
+  "name": "@office/core",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./storage/*": "./storage/*.ts",
+    "./files": "./files.ts",
+    "./pwa": "./pwa.ts",
+    "./pwa-worker": "./pwa-worker.ts",
+    "./commands": "./commands.ts",
+    "./palette": "./palette.tsx",
+    "./panels": "./panels.tsx",
+    "./keyboard": "./keyboard.ts",
+    "./tabs": "./tabs.ts",
+    "./preferences": "./preferences.ts",
+    "./controls": "./controls.tsx"
+  },
+  "peerDependencies": { "react": "19.3.1" }
+}

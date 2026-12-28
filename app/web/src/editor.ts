@@ -9,7 +9,7 @@ import {formatContext, formatTransaction} from './format.ts'
 import {canSetTitle, styleLines, styleTransaction} from './heading-style.ts'
 import {EditorState, StateField, StateEffect} from '@codemirror/state'
 import {EditorView, Decoration, WidgetType, keymap, placeholder} from '@codemirror/view'
-import {defaultKeymap, history, historyKeymap, undo, redo, undoDepth, redoDepth} from '@codemirror/commands'
+import {defaultKeymap, history, historyKeymap, isolateHistory, undo, redo, undoDepth, redoDepth} from '@codemirror/commands'
 import {markdown, markdownLanguage} from '@codemirror/lang-markdown'
 import {syntaxHighlighting, HighlightStyle} from '@codemirror/language'
 import {tags} from '@lezer/highlight'
@@ -128,14 +128,24 @@ function codeMarks(block:MarkdownBlock, doc:CMText) {
   return marks
 }
 
+class InsertionPoint extends WidgetType {
+  toDOM() {
+    const node = document.createElement('span')
+    node.className = 'searchPoint'
+    return node
+  }
+}
+
+type Hit = {from:number,to:number}|null
+const matchEffect = StateEffect.define<Hit>()
 const focus = StateEffect.define<boolean>()
 const toggle = StateEffect.define<boolean>()
-function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean, focused:boolean, selection:SelectionRange) {
+function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean, focused:boolean, selection:SelectionRange,hit:Hit=null) {
   const ranges = []
   for (const block of parsed.blocks) {
     const {from,to,html} = block
     if (html == null) continue
-    if (preview && !(focused && selection.from <= to && selection.to >= from)) {
+    if (preview && !(hit && hit.from <= to && hit.to >= from) && !(focused && selection.from <= to && selection.to >= from)) {
       ranges.push(Decoration.replace({block:true,widget:new Block(html,to-from)}).range(from,to))
     } else if (preview && block.heading) {
       ranges.push(Decoration.line({class:'editing-' + block.heading}).range(from))
@@ -149,7 +159,10 @@ function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean, f
       if (block.fence) ranges.push(...codeMarks(block,doc))
     }
   }
-  return {...parsed,preview,focused,decorations:Decoration.set(ranges,true)}
+  if (hit) ranges.push(hit.from===hit.to
+    ? Decoration.widget({widget:new InsertionPoint()}).range(hit.from)
+    : Decoration.mark({class:'searchHit'}).range(hit.from,hit.to))
+  return {...parsed,preview,focused,hit,decorations:Decoration.set(ranges,true)}
 }
 
 const characterCount = StateField.define<number>({
@@ -160,17 +173,19 @@ const characterCount = StateField.define<number>({
 const live = StateField.define<ReturnType<typeof present>>({
   create(state) { return present(state.doc,parse(md,state.doc),true,false,state.selection.main) },
   update(value,tr) {
-    let {preview,focused} = value
+    let {preview,focused,hit} = value
+    if (tr.docChanged) hit = null
     for (const effect of tr.effects) {
+      if (effect.is(matchEffect)) hit = effect.value
       if (effect.is(focus)) focused = effect.value
       if (effect.is(toggle)) preview = effect.value
     }
-    if (!tr.docChanged && !tr.selection && preview === value.preview && focused === value.focused) return value
+    if (hit===value.hit && !tr.docChanged && !tr.selection && preview === value.preview && focused === value.focused) return value
     const parsed = tr.docChanged ? updateMarkdown(md,value,tr) : value
-    if (tr.docChanged && parsed.plainEdit && preview === value.preview && focused === value.focused) {
-      return {...parsed,preview,focused,decorations:value.decorations.map(tr.changes)}
+    if (!value.hit && tr.docChanged && parsed.plainEdit && preview === value.preview && focused === value.focused) {
+      return {...parsed,preview,focused,hit,decorations:value.decorations.map(tr.changes)}
     }
-    return present(tr.newDoc,parsed,preview,focused,tr.newSelection.main)
+    return present(tr.newDoc,parsed,preview,focused,tr.newSelection.main,hit)
   },
   provide:field => EditorView.decorations.from(field,value => value.decorations)
 })
@@ -255,6 +270,18 @@ export function createEditor(parent:HTMLElement, initial:string, onChange:()=>vo
       if (!targets.length || (level === 1 && !canSetTitle(targets,this.headings))) return
       view.dispatch(styleTransaction(view.state,targets,level))
       view.focus()
+    },
+    cursor() { return view.state.selection.main.from },
+    selected() {
+      const {from,to} = view.state.selection.main
+      return to-from<=1024 ? view.state.sliceDoc(from,to) : ''
+    },
+    highlightMatch(from:number|undefined,length:number) {
+      const hit = from===undefined ? null : {from,to:from+length}
+      view.dispatch({effects:hit ? [matchEffect.of(hit),EditorView.scrollIntoView(hit.from,{y:'center'})] : matchEffect.of(null)})
+    },
+    replace(from:number,to:number,insert:string) {
+      view.dispatch({changes:{from,to,insert},annotations:isolateHistory.of('full'),userEvent:'input.replace'})
     },
     focus() { view.focus() },
     measure() { view.requestMeasure() },

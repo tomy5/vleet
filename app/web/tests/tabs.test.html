@@ -67,7 +67,7 @@ frame.onload = async () => {
     find('#picker').dispatchEvent(new Event('change'))
     await wait(() => tabs().length === 2)
     check(find('.cm-content').textContent.includes('two'),'同名ファイルの複数選択')
-    tabs()[1].dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowLeft'}))
+    tabs()[1].dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
     check(find('.cm-content').textContent.includes('one'),'矢印キーで切り替え')
     click('#new')
     click('#new')
@@ -125,17 +125,19 @@ frame.onload = async () => {
     check(!tabs()[4].title.endsWith('*'),'プレビュー中も書式を元に戻す')
     let disk = '# 新版'
     win.showOpenFilePicker = async () => [{...a,getFile:async()=>new File([disk],a.name)}]
-    const reopen = () => find('.open').onclick()
-    await reopen()
+    click('.open')
+    await wait(()=>content.textContent.includes('新版'))
     check(content.textContent.includes('新版') && undo.disabled && redo.disabled,'再選択で外部の変更と履歴を更新')
     click('[data-level="3"]')
     disk = '# 次の版'
     let choices = 0
     win.confirm = () => { choices++; return false }
-    await reopen()
+    click('.open')
+    await wait(()=>choices===1)
     check(choices===1 && content.textContent.includes('新版') && tabs()[4].title.endsWith('*'),'ローカルの編集を維持')
     win.confirm = () => true
-    await reopen()
+    click('.open')
+    await wait(()=>content.textContent.includes('次の版'))
     check(content.textContent.includes('次の版') && !tabs()[4].title.endsWith('*') && undo.disabled,'確認後に最新版を使用')
     results.textContent += 'DONE'
   } catch(error) { results.textContent += 'FAIL '+error.message+'\n'+error.stack }

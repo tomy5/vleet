@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const readSite = path => fs.readFileSync(require('node:path').resolve(__dirname,'../dist',path),'utf8')
-const files = {TextDecoder}
+const files = {TextDecoder,VleetUI:require('@office/core/storage/browser')}
 vm.runInNewContext(readSite('src/files.js'), files)
 
 test('UTF-8 BOM と CRLF を維持して保存する', async () => {
@@ -32,6 +32,21 @@ test('外部で変更された文書に書き込まない', async () => {
   assert.equal(touched,false)
 })
 
+test('書き込み中の外部更新は確定せず一時ファイルを破棄する', async () => {
+  let raw = '元の内容'
+  const actions = []
+  const handle = {
+    getFile:async () => new File([raw], 'test.md'),
+    createWritable:async () => ({
+      write:async () => {raw = '外部で更新'},
+      close:async () => actions.push('closed'),
+      abort:async () => actions.push('aborted')
+    })
+  }
+  await assert.rejects(files.writeMarkdown(handle,'編集','元の内容'), /File changed/)
+  assert.deepEqual(actions,['aborted'])
+})
+
 test('書き込みの確定失敗を呼び出し元に伝える', async () => {
   const handle = {createWritable:async () => ({
     write:async () => {},
@@ -41,7 +56,7 @@ test('書き込みの確定失敗を呼び出し元に伝える', async () => {
 })
 
 test('別フォルダの同名ファイルを区別して開ける', async () => {
-  const context = {}
+  const context = {VleetUI:require('@office/core/files')}
   vm.runInNewContext(readSite('src/tree.js'), context)
   const files = ['資料/下書き/README.md','資料/README.md'].map(webkitRelativePath =>
     ({name:'README.md',webkitRelativePath}))
@@ -85,7 +100,9 @@ for (const mode of ['同じファイル','別タブ','復元失敗','既存','�
         getFile:async function() { return new File([this.data],name) },
         createWritable:async function() {
           if (mode==='復元失敗') throw Error('disk full')
-          return {write:text=>this.data=text,close:async()=>{}}
+          // 実際のファイルと同じく、close まで元の内容が読み取れる。
+          let pending
+          return {write:text=>{pending=text},close:async()=>{this.data=pending}}
         }
       }
     }
@@ -93,7 +110,7 @@ for (const mode of ['同じファイル','別タブ','復元失敗','既存','�
     const target = mode==='同じファイル' ? a : ['別タブ','復元失敗'].includes(mode) ? b : handle('c.md',mode==='新規'?'':'既存')
     const current = {filename:a.name,handle:a,raw:a.data,dirty:true}
     const ctx = {...files,DOMException,current,tabs:[current,{handle:b,raw:b.data}],saving:false,
-      message:{},browserDialog:{},editor:{doc:'編集'},types:[],stats(){},tree:{clear(){}},recent(){},
+      message:{set(){}},browserDialog:{},updateDraft(){},editor:{doc:'編集'},types:[],stats(){},tree:{clear(){}},recent(){},
       alert:text=>ctx.warning=text,window:{showSaveFilePicker:async()=>{
         if (mode==='キャンセル') throw new DOMException('','AbortError')
         target.data=''
@@ -148,4 +165,12 @@ test('混在改行の挿入と削除、Undo・Redo、同じ内容の行',async()
   assert.equal(save(),'追加\r\n'+raw)
   redo({state,dispatch})
   assert.equal(save(),'追加\r\na\nb\rc')
+})
+
+test('原文を文字どおりに検索し、大小文字・絵文字・重複を区別する',async()=>{
+  const {findOffsets:find} = await import('../src/documentSearch.ts')
+  assert.deepEqual(find('a.b A.B aab','a.b',false),[0,4])
+  assert.deepEqual(find('a.b A.B aab','a.b',true),[0])
+  assert.deepEqual(find('😀***','**',true),[2])
+  assert.deepEqual(find('文書','',false),[])
 })

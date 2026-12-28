@@ -1,0 +1,11 @@
+{
+  "name": "@office/search",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./pattern": "./pattern.ts",
+    "./SearchBar": "./SearchBar.tsx"
+  },
+  "peerDependencies": { "react": "19.3.1" }
+}
