@@ -7,6 +7,7 @@ Version 2.0. The Web and PWA builds include the license text in licenses.txt.
 Third-party software and fonts retain their respective licenses.
 The distribution includes the following notices under vendor/ and in licenses.txt.
 
+- isomorphic-git, diff, buffer and related packages (GIT-LICENSES.txt)
 - React, React DOM and Scheduler (REACT-LICENSES.txt)
 - CodeMirror, Lezer, highlight.js and related packages (EDITOR-LICENSES.txt)
 - markdown-it (LICENSE) and its dependencies (THIRD-PARTY.txt)

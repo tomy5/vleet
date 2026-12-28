@@ -1,3 +1,4 @@
+import {callouts,isCallout} from './callouts.ts'
 import {Document, Packer, Paragraph, InternalHyperlink, PageReference, TextRun, Tab, TabStopType, TabStopPosition, LeaderType} from 'docx'
 import {estimatePageNumbersWith} from 'docx/layout'
 import {htmlToContent, htmlToRuns} from 'docx/html'
@@ -11,7 +12,8 @@ const baseStyles = `
   code {font-family:Consolas;font-size:10pt;background-color:#f3f3f3}
   th,td {border:1px solid #d5d5d5;padding:5pt}
   th {background-color:#efefef;font-weight:bold}
-  table.quote,table.code-block {width:100%}
+  table {width:100%}
+  table:not(.quote):not(.code-block) {table-layout:fixed}
   tr.short-code {break-inside:avoid}
   td.code-body {border:none;background-color:#f5f5f5;padding:9pt 12pt}
   pre {
@@ -65,7 +67,14 @@ export function createWord(html:string,title:string,fonts?:ExportFonts) {
 
   // A single Word cell keeps the left border continuous across paragraphs.
   // markdown-it escapes raw HTML, so these tags only come from Markdown quotes.
-  const content = html.replaceAll('<blockquote>','<table class="quote"><tr><td class="quote-body">')
+  // docx/html accepts pixel widths for colgroup. A4 minus the two 1-inch margins.
+  const content = html.replace(/<col style="width:([\d.]+)%">/g,(_,percent)=>
+    '<col width="'+(Number(percent)/100*(210/25.4-2)*96)+'">')
+    .replace(/<blockquote(?: data-callout="([A-Z]+)"(?: style="[^"]*")?)?>/g,(_,kind:string)=>{
+    const theme=isCallout(kind)?callouts[kind]:undefined
+    const style=theme?' style="border-left:3pt solid '+theme.ink+';background-color:'+theme.fill+';color:#393b3e"':''
+    return '<table class="quote"><tr><td class="quote-body"'+style+'>'
+  })
     .replaceAll('</blockquote>','</td></tr></table>')
     .replace(/<pre><code\b[^>]*>([\s\S]*?)<\/code><\/pre>/g,(_,code) => {
       // Keep the escaped text, without the browser's highlighting spans.

@@ -69,8 +69,8 @@ async function run() {
   c.click('#save')
   await wait(async()=> (await records()).length===1)
   check(text==='## ひとつめ','保存後に退避データを削除')
-  b.win.confirm = ()=>true
   b.click('.closeTab')
+  b.click('#confirmAccept')
   await wait(async()=> (await records()).length===0)
   check(true,'明示的に閉じた文書の退避データを削除')
   db.close()

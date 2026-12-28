@@ -4,6 +4,8 @@ export type Request = {
   text:string
   query:string
   sensitive:boolean
+  literal?:boolean
+  limit?:number
   replace?:{index:number|'all', value:string}
 }
 
@@ -22,11 +24,11 @@ export function findOffsets(text:string,query:string,sensitive:boolean) {
 
 // Only the worker runs user-supplied patterns. Keep the indices in UTF-16,
 // the same units as CodeMirror, including across line breaks.
-export function runRegex({text,query,sensitive,replace}:Request):Reply {
+export function runRegex({text,query,sensitive,replace,limit,literal}:Request):Reply {
   if (!query || query.length>MAX_QUERY_LENGTH) return {error:'正規表現は1〜1,000文字で入力してください。'}
-  if (hasNestedRepeat(query)) return {error:'繰り返しが入れ子になっています。式を短くしてください。'}
+  if (!literal && hasNestedRepeat(query)) return {error:'繰り返しが入れ子になっています。式を短くしてください。'}
   let pattern:RegExp
-  try { pattern = searchPattern(query,true,sensitive) }
+  try { pattern = searchPattern(query,!literal,sensitive) }
   catch { return {error:'正規表現が正しくありません。括弧や記号を確認してください。'} }
   const positions:number[] = [], lengths:number[] = []
   let index = 0, last = 0, output = ''
@@ -35,6 +37,7 @@ export function runRegex({text,query,sensitive,replace}:Request):Reply {
     if (!replace) {
       positions.push(from)
       lengths.push(to-from)
+      if(limit && positions.length>=limit)break
       continue
     }
     if (replace.index!=='all' && index++!==replace.index) continue

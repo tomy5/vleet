@@ -21,12 +21,12 @@ function setupWebApp() {
     waiting:'すべてのVleet画面を閉じて開き直すと更新されます。',
     failed:'オフラインの準備ができませんでした。'
   }
-  void registerWebApp('./',status => VleetUI.offline.set(messages[status]))
+  void registerWebApp('./',status => VleetUI.offline.set(VleetUI.label(messages[status])))
 
   onLaunchFiles(async files => {
     for (const handle of files) {
       try { await loadFile(await handle.getFile(),handle) }
-      catch { alert('「'+handle.name+'」を開けませんでした。') }
+      catch { await VleetUI.notify('「'+handle.name+'」を開けませんでした。','ファイルを開けません') }
     }
   })
 }

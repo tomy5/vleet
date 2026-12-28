@@ -1,21 +1,11 @@
+import {generateVleet} from '@office/branding/vleet'
 import {buildServiceWorker} from '@office/core/pwa-worker'
-import {copyFileSync,cpSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {join,relative} from 'node:path'
 import {Resvg} from '@resvg/resvg-js'
 import {build} from 'esbuild'
 import {copyFonts,embedStartFonts} from './copy-fonts.ts'
 import {buildExports} from './build-exports.ts'
-
-function icons(dir:string) {
-  mkdirSync(dir,{recursive:true})
-  const source = readFileSync('../../site/images/icon.svg','utf8')
-  function render(svg:string,size:number) {
-    return new Resvg(svg,{fitTo:{mode:'width',value:size}}).render().asPng()
-  }
-  for (const size of [32,128,180,192,512]) writeFileSync(join(dir,size+'.png'),render(source,size))
-  const maskable = source.replace('rx="29"','rx="0"').replace('<path','<g transform="translate(16 16) scale(.75)"><path').replace('</svg>','</g></svg>')
-  writeFileSync(join(dir,'maskable.png'),render(maskable,512))
-}
 
 // Generate the cache list from the completed site, including lazy converters and fonts.
 function serviceWorker(dir:string) {
@@ -30,7 +20,8 @@ function serviceWorker(dir:string) {
 async function buildSite(dir:string) {
   cpSync('public',dir,{recursive:true,filter:file => !file.endsWith('.DS_Store')})
   copyFileSync('pwa/manifest.webmanifest',join(dir,'manifest.webmanifest'))
-  icons(join(dir,'assets/icons'))
+  await generateVleet(join(dir,'assets/icons'), (svg,size) =>
+    new Resvg(svg,{fitTo:{mode:'width',value:size}}).render().asPng(), process.argv.includes('--sync-icons'))
   cpSync('../../site/handbook',join(dir,'docs'),{recursive:true,filter:file => !file.endsWith('.DS_Store')})
   copyFileSync('../../site/images/editor.jpg',join(dir,'docs/editor.jpg'))
   const vendor = join(dir,'vendor')
@@ -42,9 +33,11 @@ async function buildSite(dir:string) {
   await embedStartFonts(dir)
   await Promise.all([
     build({entryPoints:['src/searchWorker.ts'],bundle:true,outfile:join(dir,'src/searchWorker.js'),charset:'utf8'}),
-    build({entryPoints:['src/ui/view.tsx'],bundle:true,alias:{react:join(process.cwd(),'node_modules/react')},globalName:'VleetUI',minify:true,
+    build({entryPoints:['src/ui/view.tsx'],external:['./git.js'],bundle:true,alias:{react:join(process.cwd(),'node_modules/react')},globalName:'VleetUI',minify:true,
       outfile:join(dir,'src/view.js'),charset:'utf8'}),
-    build({entryPoints:['src/ui/*.ts'],outdir:join(dir,'src'),charset:'utf8'}),
+    build({entryPoints:readdirSync('src/ui').filter(f=>f.endsWith('.ts')&&f!=='git.ts').map(f=>'src/ui/'+f),outdir:join(dir,'src'),charset:'utf8'}),
+    build({entryPoints:['src/ui/git.ts'],inject:['src/history/buffer.ts'],format:'esm',bundle:true,minify:true,
+      outfile:join(dir,'src/git.js'),charset:'utf8'}),
     build({entryPoints:['pwa/client.ts'],bundle:true,outfile:join(dir,'src/pwa.js'),charset:'utf8'}),
     build({entryPoints:['src/samples.ts'],bundle:true,loader:{'.md':'text'},globalName:'VleetSamples',outfile:join(vendor,'samples.js')}),
     build({entryPoints:['src/editor.ts'],bundle:true,minify:true,outfile:join(vendor,'editor.min.js')}),

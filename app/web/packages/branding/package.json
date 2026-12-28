@@ -1,0 +1,10 @@
+{
+  "name": "@office/branding",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./generate": "./generate.ts",
+    "./*": "./*/index.ts"
+  }
+}

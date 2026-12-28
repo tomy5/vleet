@@ -13,8 +13,9 @@ function setupShortcuts() {
   const bindings:{shortcut:Shortcut,run:()=>void,global:boolean}[] = []
   const rows:ShortcutRow[] = []
   let category = ""
-  function group(title:string) { category = title }
+  function group(title:string) { category = VleetUI.label(title) }
   function bind(keys:Shortcut|Shortcut[],label:string,action:string|(()=>void),global=false,aliases='') {
+    label=VleetUI.label(label)
     const target = typeof action === 'string' ? $<HTMLButtonElement>(action) : null
     const run = typeof action === 'function' ? action : () => target!.click()
     const shortcuts = Array.isArray(keys) ? keys : [keys]
@@ -32,7 +33,7 @@ function setupShortcuts() {
     for (const control of controls) {
       control.dataset.keys = hint
       control.setAttribute('aria-keyshortcuts',aria.join(' '))
-      const name = control.dataset.hint || control.title || label
+      const name = control.dataset.hint || label
       if (!control.textContent?.trim() && !control.hasAttribute('aria-label')) control.setAttribute('aria-label',name)
       setHint(control,name)
     }
@@ -55,6 +56,7 @@ function setupShortcuts() {
     editor.focus()
   }
   group('編集')
+  bind({keys:['KeyF'],mod:true,shift:true},'フォルダ内検索','#folderSearch')
   bind(office.find,'検索と置換','#find')
   bind(primaryShortcut(office.replace),'置換の欄を切り替え',()=>{
     if ($('#search').hidden) searchPanel.open()
@@ -76,13 +78,14 @@ function setupShortcuts() {
   group('表示')
   bind(office.toggleSidebar,'左パネル（ファイル・目次）','#toggle')
   bind(office.togglePanel,'右パネル（スタイル）','#styleToggle')
-  bind(preview,'プレビュー','#preview')
+  bind(preview,'通常（プレビュー）・ソース切り替え','#preview')
   bind([office.toggleTheme,{keys:['KeyL'],ctrl:true,shift:true}],'ライト・ダーク切替','#theme',true)
   bind({keys:['KeyM'],mod:true,alt:true,shift:true},'起動画面と編集画面の切替',() => {
     if (!home()) showHome()
     else if (tabs.length) activate(current)
   },true,'.brand,#resume')
   bind(office.commandPalette,'ショートカット','#helpKeys',true)
+  bind([],'変更履歴','#gitOpen')
   bind([],'設定','#openSettings')
   group('ファイル')
   bind(office.open,'ファイルを開く','.open',true,'#startFile,#dropZone')
@@ -95,6 +98,7 @@ function setupShortcuts() {
   bind({keys:['KeyW'],mod:true,alt:true,shift:true},'Word で保存','#word')
   bind({keys:['KeyP'],mod:true,alt:true,shift:true},'PDF で保存','#pdf')
   group('書式')
+  bind({keys:['KeyK'],mod:true},'リンクを編集','#editLink')
   bind({keys:['KeyB'],mod:true},'太字','[data-format=bold]')
   bind({keys:['KeyI'],mod:true},'斜体','[data-format=italic]')
   bind({keys:['KeyX'],mod:true,shift:true},'取り消し線','[data-format=strike]')
@@ -167,7 +171,7 @@ function setupShortcuts() {
   return () => {
     const version = VleetUI.commands.get().version + 1
     const choices = rows.map(({enabled,...command}) => ({
-      ...command, disabledReason:enabled() ? null : '現在は使えません'
+      ...command, disabledReason:enabled() ? null : VleetUI.t('現在は使えません')
     }))
     VleetUI.commands.set({version,rows:choices})
     dialog.showModal()

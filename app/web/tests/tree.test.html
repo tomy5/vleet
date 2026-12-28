@@ -28,9 +28,9 @@ try {
   input.dispatchEvent(new win.Event('change',{bubbles:true}))
   await wait(()=>doc.querySelector('#tree details details'))
   doc.querySelector('#tree details details summary').click()
-  await wait(()=>doc.querySelector('#tree [title="議事録.md"]'))
-  if (doc.querySelector('#tree [title="画像.png"]')) throw Error('画像が表示されています')
-  doc.querySelector('#tree [title="議事録.md"]').click()
+  await wait(()=>doc.querySelector('#tree [data-hint="議事録.md"]'))
+  if (doc.querySelector('#tree [data-hint="画像.png"]')) throw Error('画像が表示されています')
+  doc.querySelector('#tree [data-hint="議事録.md"]').click()
   await wait(()=>doc.querySelector('#reader').textContent.includes('本文 サンプル/資料/議事録.md'))
   output.textContent='PASS フォルダを展開し文書を選択 DONE'
 } catch(error) { output.textContent='FAIL '+error }

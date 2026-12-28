@@ -38,7 +38,7 @@ function setupDrafts() {
       stored = false
       void transaction('readwrite',s=>s.delete(id)).catch(failed)
     }
-    return {schedule,flush,clear}
+    return {id,schedule,flush,clear}
   }
 
   let generation = 0
@@ -48,7 +48,10 @@ function setupDrafts() {
       const items:Draft[] = await transaction('readonly',s=>s.getAll())
       const active = locks ? await VleetUI.heldRecoveryLocks(locks) : new Set<string>()
       if (generation!==version) return
-      const drafts = items.filter(item=>item.owner!==owner && !active.has(item.owner)).sort((a,b)=>b.time-a.time)
+      const valid=items.filter(item=>item && typeof item.id==='string' && typeof item.name==='string' &&
+        typeof item.contents==='string' && typeof item.revision==='string' && typeof item.owner==='string' && Number.isFinite(item.time))
+      if (valid.length!==items.length) VleetUI.draftWarning.set('読み込めない下書きがあります。保存領域を消去しないでください。')
+      const drafts = valid.filter(item=>item.owner!==owner && !active.has(item.owner)).sort((a,b)=>b.time-a.time)
       VleetUI.recovery.set({rows:drafts})
     } catch {
       if (generation===version) VleetUI.recovery.set({rows:[],error:'この環境では下書きの自動退避を利用できません。'})
@@ -69,11 +72,11 @@ function setupDrafts() {
         }
         return request
       })
-      if (actual?.revision!==item.revision) alert('この下書きは別の画面で更新または復元されました。')
+      if (actual?.revision!==item.revision) await VleetUI.notify('この下書きは別の画面で更新または復元されました。','下書きの確認')
       else if (restore && !openDocument(item.name,item.contents,undefined,undefined,false,next)) {
         await transaction('readwrite',s=>s.put({...next,owner:item.owner}))
       }
-    } catch { alert('下書きを処理できませんでした。もう一度お試しください。') }
+    } catch { await VleetUI.notify('下書きを処理できませんでした。もう一度お試しください。','下書きの確認') }
     refresh()
   }
   return {track,refresh,take}

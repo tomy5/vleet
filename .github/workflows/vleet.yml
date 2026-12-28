@@ -28,6 +28,13 @@ jobs:
         working-directory: app/web
       - run: npm test
         working-directory: app/web
+      - name: Browser and dependency checks
+        working-directory: app/web
+        run: |
+          npm run lint:hooks
+          npm audit --audit-level=high
+          npx playwright install --with-deps chromium
+          npm run test:e2e
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

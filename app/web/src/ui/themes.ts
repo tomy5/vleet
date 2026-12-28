@@ -28,23 +28,26 @@ function setupFonts() {
   ])
   const dialog = $<HTMLDialogElement>('#settings')
   function bind(id:string, property:string, initial:'明朝体'|'ゴシック体') {
-    const select = $<HTMLSelectElement>('#'+id)
-    select.value = initial
+    const radios = [...dialog.querySelectorAll<HTMLInputElement>('#'+id+' input')]
+    const value = () => radios.find(r=>r.checked)!.value
+    function select(name:string) {
+      for(const radio of radios) radio.checked = radio.value===name
+    }
     const key = 'vleet.'+id
     const stored = VleetUI.getPreference(key)
     // 旧設定の書体名も明朝体とゴシック体の区分で引き継ぐ。
-    if (stored) select.value = stored.endsWith('明朝') || stored === '明朝体' ? '明朝体' : 'ゴシック体'
-    let saved = select.value
+    let saved:string = !stored ? initial : stored.endsWith('明朝') || stored === '明朝体' ? '明朝体' : 'ゴシック体'
+    select(saved)
     function render() {
       $('#reader').style.setProperty(property,choices.get(saved)!.css)
     }
     render()
     return {
       pkg:() => choices.get(saved)!.pkg,
-      changed:() => saved !== select.value,
-      reset() { select.value = saved },
+      changed:() => saved !== value(),
+      reset() { select(saved) },
       commit() {
-        saved = select.value
+        saved = value()
         render()
         VleetUI.setPreference(key,saved)
       }

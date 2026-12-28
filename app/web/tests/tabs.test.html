@@ -24,24 +24,24 @@ frame.onload = async () => {
     throw Error('timeout: '+predicate)
   }
   try {
-    win.confirm = () => false
     click('#startSample')
     await wait(() => find('#tree button'))
     const first = tabs()[0]
     const files = [...doc.querySelectorAll('#tree button')]
-    const other = files.find(item => item.title !== first.title)
+    const other = files.find(item => item.dataset.hint !== first.dataset.hint)
     click('#styleList [data-level="2"]')
-    check(first.title.endsWith('*'),'未保存マーク')
+    check(first.dataset.hint.endsWith('*'),'未保存マーク')
     other.click()
     await wait(() => tabs().length === 2)
-    check(!doc.title.includes('*') && doc.title.includes(other.title),'別ファイルは未変更')
+    check(!doc.title.includes('*') && doc.title.includes(other.dataset.hint),'別ファイルは未変更')
     const leave = new win.Event('beforeunload',{cancelable:true})
     check(!win.dispatchEvent(leave),'背面タブの未保存警告')
-    files.find(item => first.title.startsWith(item.title)).click()
+    files.find(item => first.dataset.hint.startsWith(item.dataset.hint)).click()
     await wait(() => first.getAttribute('aria-selected') === 'true')
     check(tabs().length === 2 && doc.title.includes('*'),'ツリーから再選択しても重複しない')
-    check(find('#tree [aria-current]').title === 'Markdown入門.md','ツリーの選択復元')
+    check(find('#tree [aria-current]').dataset.hint === 'Markdown入門.md','ツリーの選択復元')
     click('.closeTab')
+    click('#confirmCancel')
     check(tabs().length === 2,'未保存タブを閉じる操作のキャンセル')
     click('.brand')
     click('#resume')
@@ -56,9 +56,10 @@ frame.onload = async () => {
     first.click()
     await wait(() => scroller.scrollTop > 500)
     check(true,'スクロール位置の復元')
-    win.confirm = () => true
     click('.closeTab')
-    check(tabs().length === 1 && doc.title.includes(other.title),'閉じたら隣へ移動')
+    click('#confirmAccept')
+    await wait(()=>tabs().length===1)
+    check(tabs().length === 1 && doc.title.includes(other.dataset.hint),'閉じたら隣へ移動')
     click('.closeTab')
     check(doc.body.classList.contains('home') && find('#resume').hidden,'最後のタブから起動画面へ')
     const selection = new DataTransfer()
@@ -71,7 +72,7 @@ frame.onload = async () => {
     check(find('.cm-content').textContent.includes('one'),'矢印キーで切り替え')
     click('#new')
     click('#new')
-    check(tabs()[2].title !== tabs()[3].title,'新規タブの連番')
+    check(tabs()[2].dataset.hint !== tabs()[3].dataset.hint,'新規タブの連番')
     frame.width = '375'
     await wait(() => win.innerWidth === 375)
     check(doc.body.scrollWidth <= win.innerWidth && find('#tabs').clientWidth > 0,'狭い画面のタブ表示')
@@ -95,24 +96,24 @@ frame.onload = async () => {
     click('#styleList [data-level="3"]')
     tabs()[5].click()
     click('#save')
-    await wait(() => written.length === 1 && !tabs()[5].title.endsWith('*'))
-    check(written[0][0] === 'b.md' && written[0][1] === '## b.md' && tabs()[4].title.endsWith('*'),'選択したタブだけを元のファイルに保存')
+    await wait(() => written.length === 1 && !tabs()[5].dataset.hint.endsWith('*'))
+    check(written[0][0] === 'b.md' && written[0][1] === '## b.md' && tabs()[4].dataset.hint.endsWith('*'),'選択したタブだけを元のファイルに保存')
     win.showOpenFilePicker = async () => [mockHandle('a.md')]
     click('.open')
     await wait(() => tabs()[4].getAttribute('aria-selected') === 'true')
-    check(tabs().length === 6 && tabs()[4].title.endsWith('*'),'同じファイルの再選択で未保存内容を維持')
+    check(tabs().length === 6 && tabs()[4].dataset.hint.endsWith('*'),'同じファイルの再選択で未保存内容を維持')
     const content = find('.cm-content')
     content.focus()
     const mac = /Mac/.test(win.navigator.platform)
     content.dispatchEvent(new win.KeyboardEvent('keydown',{key:'z',code:'KeyZ',keyCode:90,metaKey:mac,ctrlKey:!mac,bubbles:true,cancelable:true}))
-    check(!tabs()[4].title.endsWith('*') && content.textContent.includes('# a.md'),'切り替え後の元に戻す')
+    check(!tabs()[4].dataset.hint.endsWith('*') && content.textContent.includes('# a.md'),'切り替え後の元に戻す')
     check(undo.disabled && !redo.disabled,'元に戻した後のボタン状態')
     tabs()[5].click()
     check(!undo.disabled && redo.disabled,'保存後もタブごとに履歴を分離')
     undo.click()
-    check(tabs()[5].title.endsWith('*') && content.textContent.includes('# b.md'),'保存前に戻すと未保存に変わる')
+    check(tabs()[5].dataset.hint.endsWith('*') && content.textContent.includes('# b.md'),'保存前に戻すと未保存に変わる')
     redo.click()
-    check(!tabs()[5].title.endsWith('*') && content.textContent.includes('## b.md'),'保存時の内容までやり直す')
+    check(!tabs()[5].dataset.hint.endsWith('*') && content.textContent.includes('## b.md'),'保存時の内容までやり直す')
     tabs()[4].click()
     check(!redo.disabled && undo.disabled,'別のタブで元に戻してもやり直し可能')
     win.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Z',code:'KeyZ',shiftKey:true,metaKey:mac,ctrlKey:!mac,cancelable:true}))
@@ -120,9 +121,9 @@ frame.onload = async () => {
     click('#preview')
     undo.click()
     click('#styleList [data-level="4"]')
-    check(redo.disabled && !undo.disabled && tabs()[4].title.endsWith('*'),'プレビュー中も新しい操作でやり直し履歴を消去')
+    check(redo.disabled && !undo.disabled && tabs()[4].dataset.hint.endsWith('*'),'プレビュー中も新しい操作でやり直し履歴を消去')
     undo.click()
-    check(!tabs()[4].title.endsWith('*'),'プレビュー中も書式を元に戻す')
+    check(!tabs()[4].dataset.hint.endsWith('*'),'プレビュー中も書式を元に戻す')
     let disk = '# 新版'
     win.showOpenFilePicker = async () => [{...a,getFile:async()=>new File([disk],a.name)}]
     click('.open')
@@ -130,15 +131,15 @@ frame.onload = async () => {
     check(content.textContent.includes('新版') && undo.disabled && redo.disabled,'再選択で外部の変更と履歴を更新')
     click('[data-level="3"]')
     disk = '# 次の版'
-    let choices = 0
-    win.confirm = () => { choices++; return false }
     click('.open')
-    await wait(()=>choices===1)
-    check(choices===1 && content.textContent.includes('新版') && tabs()[4].title.endsWith('*'),'ローカルの編集を維持')
-    win.confirm = () => true
+    await wait(()=>find('#confirmation[open]'))
+    click('#confirmCancel')
+    check(content.textContent.includes('新版') && tabs()[4].dataset.hint.endsWith('*'),'ローカルの編集を維持')
     click('.open')
+    await wait(()=>find('#confirmation[open]'))
+    click('#confirmAccept')
     await wait(()=>content.textContent.includes('次の版'))
-    check(content.textContent.includes('次の版') && !tabs()[4].title.endsWith('*') && undo.disabled,'確認後に最新版を使用')
+    check(content.textContent.includes('次の版') && !tabs()[4].dataset.hint.endsWith('*') && undo.disabled,'確認後に最新版を使用')
     results.textContent += 'DONE'
   } catch(error) { results.textContent += 'FAIL '+error.message+'\n'+error.stack }
 }
