@@ -25,7 +25,7 @@ async function check(text,shiftKey) {
   const content = reader.querySelector('.cm-content')
   content.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey,code:'Enter',keyCode:13,bubbles:true,cancelable:true}))
   await frame()
-  const previous = reader.querySelector('article p, .cm-line')
+  const previous = reader.querySelector('.cm-line')
   const next = reader.querySelector('.cm-line:last-child')
   const after = previous.getBoundingClientRect().height
   const gap = shiftKey ? 0 : next.getBoundingClientRect().height
@@ -57,18 +57,120 @@ async function run() {
   checkKey('　本文','Enter',false,'　本文\n\n　')
   editor.value = '　**本文**  \n　続き\n\n　次の段落'
   await frame()
-  const ok = !reader.querySelector('pre') && reader.querySelector('p strong') &&
-    reader.querySelector('p br') && (editor.html.match(/<p>/g) || []).length === 2
+  const ok = !reader.querySelector('.editing-code') && reader.querySelector('.cm-line strong') &&
+    reader.querySelectorAll('.cm-line').length===4 && editor.html.includes('<br') && (editor.html.match(/<p>/g) || []).length === 2
   output.append((ok ? 'PASS ' : 'FAIL ')+'字下げした本文の再表示',document.createElement('br'))
   checkKey('- 親\n- 子','Tab',false,'- 親\n  - 子')
   checkKey('1. 親\n   1. 子','Tab',true,'1. 親\n1. 子')
   checkKey('~~~\n本文','Tab',false,'~~~\n本文\t')
   editor.value = '\t以前のタブ'
   await frame()
-  output.append((reader.querySelector('pre code') ? 'PASS ' : 'FAIL ')+'既存のタブは標準のコード表示',document.createElement('br'))
+  output.append((reader.querySelector('.cm-line.editing-code') ? 'PASS ' : 'FAIL ')+'既存のタブは標準のコード表示',document.createElement('br'))
+  const checkLive=(ok,label)=>output.append((ok?'PASS ':'FAIL ')+label,document.createElement('br'))
+  const press=key=>reader.querySelector('.cm-content').dispatchEvent(new KeyboardEvent('keydown',{
+    key,code:key==='#'?'Digit3':key,keyCode:key==='#'?51:8,shiftKey:key==='#',bubbles:true,cancelable:true
+  }))
+  for(const sample of ['> 引用文','- 項目1\n- 項目2','1. 項目1\n2. 項目2','~~~js\nconst n=1\n~~~',
+    '| A | B |\n| --- | --- |\n| x | b |','## **章題**','**強調** と *斜体*','[移動](#chapter)']) {
+    editor.value=sample+'\n\n次の段落'
+    await frame()
+    await document.fonts.ready
+    const geometry=()=>{
+      const content=reader.querySelector('.cm-content')
+      const origin=content.getBoundingClientRect()
+      return JSON.stringify([...content.querySelectorAll('.cm-line, .editing-cell, strong, em, a')].map(el=>{
+        const box=el.getBoundingClientRect()
+        return [box.x-origin.x,box.y-origin.y,box.width,box.height,getComputedStyle(el).font]
+      }))
+    }
+    const before=geometry()
+    editor.focus()
+    editor.jump(Math.floor(sample.length/2))
+    await frame()
+    const active=geometry()
+    editor.jump(editor.value.length)
+    await frame()
+    checkLive(before===active && active===geometry(),'編集前後の位置・寸法・書体 '+sample.split('\n')[0])
+  }
+  checkLive(reader.querySelector('a')?.getAttribute('href')==='#chapter','リンク先を維持')
+  // Measure the actual title text, not the containing line or the next paragraph.
+  editor.value=''
+  editor.focus()
+  await frame()
+  const titleText=()=>{
+    const title=reader.querySelector('.editing-h1')
+    if(!title || title.textContent!=='Helloaaa') throw Error('タイトルの記号または本文が不正です')
+    const text=document.createTreeWalker(title,NodeFilter.SHOW_TEXT)
+    let node
+    while((node=text.nextNode())) {
+      if(!node.data.includes('Helloaaa')) continue
+      const range=document.createRange()
+      range.selectNodeContents(node)
+      const box=range.getBoundingClientRect()
+      return [getComputedStyle(node.parentElement).fontSize,box.width,box.height]
+    }
+    throw Error('タイトルの文字がありません')
+  }
+  for(const char of '# Helloaaa') {
+    if(!document.execCommand('insertText',false,char)) throw Error('タイトルの入力に失敗しました')
+    await frame()
+  }
+  await document.fonts.ready
+  const typing=titleText()
+  reader.querySelector('.cm-content').dispatchEvent(new KeyboardEvent('keydown',{
+    key:'Enter',code:'Enter',keyCode:13,bubbles:true,cancelable:true
+  }))
+  await frame()
+  const committed=titleText()
+  checkLive(editor.value==='# Helloaaa\n\n' && typing[0]===(matchMedia('(max-width:720px)').matches?'26px':'34px') &&
+    typing[1]>0 && typing.every((v,i)=>v===committed[i]),'Helloaaa の入力中と改行後で文字サイズ・幅・高さが一致')
+  editor.value='## 見出し'
+  await frame()
+  const heading=reader.querySelector('.editing-h2')
+  const height=heading.getBoundingClientRect().height
+  editor.focus()
+  editor.jump(0)
+  await frame()
+  const line=reader.querySelector('.editing-h2')
+  checkLive(line.textContent==='見出し' && height===line.getBoundingClientRect().height &&
+    getComputedStyle(line).borderBottomWidth==='1px','見出しの高さと下線を維持')
+  press('#')
+  checkLive(editor.value==='### 見出し' && editor.cursor()===4,'先頭で見出しを一段深くする')
+  editor.undo()
+  checkLive(editor.value==='## 見出し','一回で見出し変更を取り消し')
+  press('Backspace')
+  press('Backspace')
+  checkLive(editor.value==='見出し','タイトルから本文に戻す')
+  editor.value='## **強調**'
+  editor.focus()
+  editor.jump(5)
+  await frame()
+  press('Backspace')
+  checkLive(editor.value==='# **強調**' && reader.querySelector('.editing-h1 strong')?.textContent==='強調','太字から始まる見出し')
+  editor.value='**太字** *斜体* ~~取消~~'
+  editor.focus()
+  editor.jump(3)
+  await frame()
+  const content=reader.querySelector('.cm-content')
+  checkLive(content.textContent==='太字 斜体 取消' && content.querySelector('strong') && content.querySelector('em') && content.querySelector('s'),'編集中も文字装飾を維持')
+  editor.preview=false
+  checkLive(content.textContent===editor.value,'ソースに戻すと原文が見える')
+  editor.preview=true
+  editor.value='**文**'
+  editor.focus()
+  editor.jump(5)
+  await frame()
+  press('Backspace')
+  checkLive(editor.value==='','最後の文字と対の記号をまとめて削除')
+  editor.value='| 果物 | 個数 |\n| --- | --- |\n| **りんご** | 2 |'
+  editor.focus()
+  editor.jump(3)
+  await frame()
+  checkLive(!content.textContent.includes('|') && content.querySelectorAll('.editing-cell').length===4 &&
+    content.querySelector('.editing-cell strong')?.textContent==='りんご','表の編集時も区切り記号を隠す')
   editor.preview = false
   checkKey('本文','Enter',false,'本文\n\n')
   checkKey('本文','Enter',true,'本文  \n')
 }
-run().catch(error => output.append(String(error)))
+run().then(()=>output.append("DONE")).catch(error => output.append("FAIL "+error.stack))
 </script>

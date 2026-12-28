@@ -157,34 +157,33 @@ async function run() {
   find('#startSample').click()
   const font = selector => win.getComputedStyle(find(selector)).fontFamily
   const change = (id,value) => {
-    find(id).value = value
-    find(id).dispatchEvent(new win.Event('change',{bubbles:true}))
+    find(id+' input[value="'+value+'"]').click()
   }
   const zen = 'Zen Kaku Gothic New'
   const mincho = 'Zen Old Mincho'
-  check(!find('#styles select') && !find('#settings').open,'編集パネルに書体選択を出さない')
+  check(!find('#styles :is(.font-row,#headingFont,#bodyFont,select:not(#callout))') && !find('#settings').open,'編集パネルに書体選択を出さない')
   find('#openSettings').click()
   check(find('#settings').open && find('#applySettings').disabled,'未変更の設定は適用できない')
   const total = count()
   press('KeyT')
   check(count()===total,'設定中はタブを追加しない')
-  check(find('#headingFont').length===2 && find('#bodyFont').length===2,'各2書体')
-  check(find('#headingFont').value==='明朝体' && find('#bodyFont').value==='ゴシック体','初期設定は見出しが明朝体、本文がゴシック体')
+  check(find('#headingFont').querySelectorAll('input').length===2 && find('#bodyFont').querySelectorAll('input').length===2,'各2書体')
+  check(find('#headingFont input:checked').value==='明朝体' && find('#bodyFont input:checked').value==='ゴシック体','初期設定は見出しが明朝体、本文がゴシック体')
   change('#headingFont','ゴシック体')
   find('#cancelSettings').focus()
   await paletteKey('ArrowRight')
   check(win.document.activeElement===find('#applySettings'),'設定の操作ボタンを矢印で移動')
-  check(font('#reader h1').includes(mincho) && !find('#applySettings').disabled,'適用まで書体は変わらない')
+  check(font('#reader .editing-h1').includes(mincho) && !find('#applySettings').disabled,'適用まで書体は変わらない')
   find('#cancelSettings').click()
   find('#openSettings').click()
-  check(find('#headingFont').value==='明朝体' && find('#applySettings').disabled,'キャンセルを反映')
+  check(find('#headingFont input:checked').value==='明朝体' && find('#applySettings').disabled,'キャンセルを反映')
   change('#headingFont','ゴシック体')
   find('#applySettings').click()
-  check(font('#reader h1').includes(zen) && font('#reader p').includes(zen),'見出しだけ変更')
+  check(font('#reader .editing-h1').includes(zen) && font('#reader .cm-line:not([role=heading])').includes(zen),'見出しだけ変更')
   find('#openSettings').click()
   change('#bodyFont','明朝体')
   find('#applySettings').click()
-  check(font('#reader h1').includes(zen) && font('#reader p').includes(mincho) && !win.document.title.includes('*'),'本文を変更しても未保存にならない')
+  check(font('#reader .editing-h1').includes(zen) && font('#reader .cm-line:not([role=heading])').includes(mincho) && !win.document.title.includes('*'),'本文を変更しても未保存にならない')
   for (const name of [zen,mincho]) {
     for (const weight of [400,700]) {
       const faces = await win.document.fonts.load(weight+' 16px "'+name+'"','日本語')
@@ -197,7 +196,7 @@ async function run() {
   check(find('#styles').hidden && find('#toggle').ariaExpanded==='false','左右を閉じる')
   await load()
   find('#startNew').click()
-  check(find('#sidebar').hidden && find('#styles').hidden && find('#bodyFont').value==='明朝体' && find('#headingFont').value==='ゴシック体','再読み込みで復元')
+  check(find('#sidebar').hidden && find('#styles').hidden && find('#bodyFont input:checked').value==='明朝体' && find('#headingFont input:checked').value==='ゴシック体','再読み込みで復元')
   find('#toggle').click()
   find('#styleToggle').click()
   check(!find('#sidebar').hidden && !find('#styles').hidden,'ボタンで左右を開く')

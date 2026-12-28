@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import MarkdownIt from 'markdown-it'
 import {unzipSync,strFromU8} from 'fflate'
 import {exportHtml} from '../src/export.ts'
+import {installTableWidths} from '../src/table-widths.ts'
 import {createWord} from '../src/word.ts'
 
 test('Wordの引用に段落をまたぐグレーの左罫線を付け、本文と通常の表を分ける',async () => {
@@ -87,5 +88,22 @@ test('Wordは見出し・本文の和文と欧文を指定し、同じ書体を�
       const run = xml.split('<w:r>').findLast(part => part.includes('>'+text+'</w:t>'))
       assert.ok(run.includes('w:ascii="'+selected.name+'"') && run.includes('w:eastAsia="'+selected.name+'"'))
     }
+  }
+})
+
+test('表ごとの幅をWordの列とセルに反映する',async()=>{
+  const md=new MarkdownIt()
+  installTableWidths(md)
+  const source='| 時刻 | メモ |\n|---|---|\n| 10時 | 長い文章が入っている列です |\n\n| 左 | 右 |\n|---|---|\n| A | B |'
+  for(const html of [md.render(source),exportHtml(md,'## 表\n\n'+source)]){
+    const blob=await createWord(html,'表')
+    const xml=strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))['word/document.xml'])
+    const widths=[...xml.matchAll(/<w:gridCol w:w="(\d+)"/g)].map(m=>Number(m[1]))
+    assert.equal(widths.length,4)
+    assert.ok(widths[1]>widths[0]*2)
+    assert.equal(widths[2],widths[3])
+    assert.ok(Math.abs(widths[0]+widths[1]-9026)<=1)
+    assert.match(xml,/<w:tblLayout w:type="fixed"/)
+    assert.deepEqual([...xml.matchAll(/<w:tcW w:type="dxa" w:w="(\d+)"/g)].slice(0,4).map(m=>Number(m[1])),[...widths.slice(0,2),...widths.slice(0,2)])
   }
 })

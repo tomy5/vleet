@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./storage/*": "./storage/*.ts",
+    "./dateTime": "./dateTime.ts",
     "./files": "./files.ts",
     "./pwa": "./pwa.ts",
     "./pwa-worker": "./pwa-worker.ts",

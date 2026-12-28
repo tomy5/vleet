@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vleet ローカル Git</title>
+<pre id="result"></pre>
+<script type="module">
+import {repository,differences} from '../dist/src/git.js'
+const result=document.querySelector('#result')
+const root=await navigator.storage.getDirectory()
+const id='vleet-test-'+crypto.randomUUID()
+const folder=await root.getDirectoryHandle(id,{create:true})
+try {
+  const file=await folder.getFileHandle('原稿.md',{create:true})
+  const repo=repository(folder,'原稿.md')
+  await repo.start()
+  for(const text of ['初版','改訂','完成']) {
+    const output=await file.createWritable()
+    await output.write(text)
+    await output.close()
+    await repo.record(await repo.inspect(),text,text)
+  }
+  const log=await repo.inspect()
+  const a=await repo.text(log.entries[2].blob)
+  const b=await repo.text(log.entries[1].blob)
+  const diff=differences(a,b)
+  if(a!=='初版'||b!=='改訂'||!diff[0].removed||!diff[1].added) throw Error('差分')
+  const name=await repo.combine(log,2,'まとめ')
+  const heads=await (await (await folder.getDirectoryHandle('.git')).getDirectoryHandle('refs')).getDirectoryHandle('heads')
+  const previous=await (await heads.getFileHandle(name)).getFile()
+  if((await previous.text()).trim()!==log.head || (await repo.inspect()).entries.length!==2) throw Error('統合と退避')
+  if(await (await file.getFile()).text()!=='完成') throw Error('本文')
+  result.textContent='PASS Git 記録・差分・統合・退避 DONE'
+} catch(e) {
+  result.textContent='FAIL '+e.stack
+} finally {
+  await root.removeEntry(id,{recursive:true})
+}
+</script>

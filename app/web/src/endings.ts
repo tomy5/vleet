@@ -2,11 +2,11 @@ import {StateEffect,StateField} from '@codemirror/state'
 import {invertedEffects} from '@codemirror/commands'
 
 // One character per line break. CodeMirror itself normalizes every break to LF.
-const restore = StateEffect.define<string>()
+export const restoreEndings = StateEffect.define<string>()
 export const endings = StateField.define<string>({
   create:()=>'',
   update(value,tr) {
-    const saved = tr.effects.filter(effect=>effect.is(restore)).at(-1)
+    const saved = tr.effects.filter(effect=>effect.is(restoreEndings)).at(-1)
     if (saved) return saved.value
     if (!tr.docChanged) return value
     const doc = tr.startState.doc
@@ -31,7 +31,7 @@ export function trackEndings(raw:string) {
   const encoded = breaks.map(c=>c==='\r\n' ? 'B' : c).join('')
   return [
     endings.init(()=>encoded),
-    invertedEffects.of(tr=>tr.docChanged && tr.startState.doc.lines!==tr.newDoc.lines
-      ? [restore.of(tr.startState.field(endings))] : [])
+    invertedEffects.of(tr=>tr.docChanged && (tr.startState.doc.lines!==tr.newDoc.lines || tr.effects.some(e=>e.is(restoreEndings)))
+      ? [restoreEndings.of(tr.startState.field(endings))] : [])
   ]
 }

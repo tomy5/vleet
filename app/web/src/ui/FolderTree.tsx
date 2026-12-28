@@ -1,3 +1,4 @@
+import {rememberPath} from '../resources'
 import {listDirectory} from '@office/core/files'
 import {useState} from 'react'
 import {channel} from './channel'
@@ -29,11 +30,13 @@ function Directory({handle, openFile, root = false}: Omit<Folder, 'version'> & {
     if (children !== null) return
     setChildren('読み込み中…')
     try {
+      const base=folder.get()?.handle
       const entries = await listDirectory<TreeFolder | TreeFile>(handle, item => {
         if (!('values' in item || 'getFile' in item)) return false
         if (item.name.startsWith('.') || item.name === 'node_modules') return false
         return item.kind === 'directory' || /\.(md|mdown|markdown|txt)$/i.test(item.name)
       }, collator)
+      if(base)for(const item of entries)rememberPath(base,handle,item)
       setChildren(entries.length ? entries : '対象ファイルなし')
     } catch {
       setChildren('フォルダを読み込めません')
@@ -43,7 +46,7 @@ function Directory({handle, openFile, root = false}: Omit<Folder, 'version'> & {
     try {
       if (await openFile(await item.getFile(), item)) selectedFile.set(item)
     } catch {
-      alert('ファイルを開けません。フォルダを開き直してください。')
+      await VleetUI.notify('ファイルを開けません。フォルダを開き直してください。','ファイルを開けません')
     }
   }
   return (
@@ -53,7 +56,7 @@ function Directory({handle, openFile, root = false}: Omit<Folder, 'version'> & {
         if (event.currentTarget.open) void load()
       }}
     >
-      <summary title={handle.name}>
+      <summary data-hint={handle.name}>
         <Label item={handle} />
       </summary>
       <div>
@@ -64,7 +67,7 @@ function Directory({handle, openFile, root = false}: Omit<Folder, 'version'> & {
               ) : (
                 <button
                   key={item.name}
-                  title={item.name}
+                  data-hint={item.name}
                   aria-current={item === selected || undefined}
                   onClick={() => open(item)}
                 >

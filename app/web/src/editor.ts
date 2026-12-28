@@ -1,5 +1,9 @@
+import {moveSection,placement} from './sections.ts'
+import {installTableWidths} from './table-widths.ts'
+import {installCallouts} from './callouts.ts'
+import {editingMarks,inlineDeletion} from './live-marks.ts'
 import {endings,trackEndings} from './endings.ts'
-import type {Text as CMText,SelectionRange,TransactionSpec} from '@codemirror/state'
+import type {Text as CMText,TransactionSpec} from '@codemirror/state'
 import {parse,updateMarkdown,characters,updateCharacters} from './markdown.ts'
 import type {MarkdownBlock} from './model.ts'
 import {exportHtml} from './export.ts'
@@ -11,7 +15,7 @@ import {EditorState, StateField, StateEffect} from '@codemirror/state'
 import {EditorView, Decoration, WidgetType, keymap, placeholder} from '@codemirror/view'
 import {defaultKeymap, history, historyKeymap, isolateHistory, undo, redo, undoDepth, redoDepth} from '@codemirror/commands'
 import {markdown, markdownLanguage} from '@codemirror/lang-markdown'
-import {syntaxHighlighting, HighlightStyle} from '@codemirror/language'
+import {codeFolding,foldEffect,unfoldEffect,foldedRanges,syntaxHighlighting, HighlightStyle} from '@codemirror/language'
 import {tags} from '@lezer/highlight'
 import hljs from 'highlight.js/lib/common'
 
@@ -20,8 +24,11 @@ function highlight(text:string, language:string) {
   return hljs.highlight(text, {language, ignoreIllegals:true}).value
 }
 const md = markdownit({html:false, breaks:true, highlight})
+installCallouts(md)
+installTableWidths(md)
 md.renderer.rules.image = (tokens, index) =>
-  md.utils.escapeHtml('[画像：' + (tokens[index].content || '説明なし') + ']')
+  '<span data-vleet-image="'+md.utils.escapeHtml(String(tokens[index].attrGet('src')??''))+'">'+
+  md.utils.escapeHtml('[画像：' + (tokens[index].content || '説明なし') + ']')+'</span>'
 
 const colors = HighlightStyle.define([
   {tag:tags.heading, color:'var(--heading)', fontWeight:'bold'},
@@ -32,79 +39,6 @@ const colors = HighlightStyle.define([
   {tag:tags.quote, color:'var(--quote-text)'},
   {tag:[tags.processingInstruction,tags.meta], color:'var(--muted)'}
 ])
-
-// Map rendered text nodes back to the source before replacing the preview.
-function previewPosition(view:EditorView, block:HTMLElement, from:number, to:number, point:CaretPosition|null) {
-  if (!point || !block.contains(point.offsetNode)) return null
-  const source = view.state.doc.sliceString(from,to)
-  const walker = document.createTreeWalker(block,NodeFilter.SHOW_TEXT)
-  let offset = 0
-  for (let node = walker.nextNode() as Text|null; node; node = walker.nextNode() as Text|null) {
-    const index = source.indexOf(node.data,offset)
-    if (index < 0) continue
-    if (node === point.offsetNode) return from + index + point.offset
-    offset = index + node.length
-  }
-  return null
-}
-
-class Block extends WidgetType {
-  constructor(readonly html:string, readonly length:number) {
-    super()
-  }
-  eq(other:Block) {
-    return this.html === other.html && this.length === other.length
-  }
-  toDOM(view:EditorView) {
-    const block = document.createElement('article')
-    block.innerHTML = this.html
-    block.onmousedown = event => {
-      if (event.button || (event.target instanceof Element && event.target.closest('a'))) return
-      event.preventDefault()
-      // Decorations can move when an earlier paragraph changes.
-      const from = view.posAtDOM(block), to = from + this.length
-      const doc = view.state.doc
-      const first = doc.lineAt(from).number
-      const last = doc.lineAt(to).number
-      const rect = block.getBoundingClientRect()
-      const ratio = (event.clientY - rect.top) / rect.height
-      const line = doc.line(Math.min(last, first + Math.floor(ratio * (last-first+1))))
-      const point = (e:MouseEvent) => document.caretPositionFromPoint?.(e.clientX,e.clientY)
-      const start = point(event)
-      const anchor = previewPosition(view,block,from,to,start) ?? line.to
-      const controller = new AbortController()
-      const options = {signal:controller.signal}
-      let head = anchor
-      function cleanup() {
-        controller.abort()
-        CSS.highlights?.delete('vleet-selection')
-      }
-      function move(e:MouseEvent) {
-        const end = point(e)
-        if (!start || !end || !block.contains(end.offsetNode)) return
-        const position = previewPosition(view,block,from,to,end)
-        if (position == null) return
-        head = position
-        if (!CSS.highlights) return
-        const range = new Range()
-        const [a,b] = anchor <= head ? [start,end] : [end,start]
-        range.setStart(a.offsetNode,a.offset)
-        range.setEnd(b.offsetNode,b.offset)
-        CSS.highlights.set('vleet-selection',new Highlight(range))
-      }
-      window.addEventListener('mousemove',move,options)
-      window.addEventListener('blur',cleanup,options)
-      window.addEventListener('mouseup',e => {
-        move(e)
-        cleanup()
-        if (doc !== view.state.doc) return
-        view.dispatch({selection:{anchor:event.shiftKey ? view.state.selection.main.anchor : anchor,head}})
-        view.focus()
-      },options)
-    }
-    return block
-  }
-}
 
 function codeMarks(block:MarkdownBlock, doc:CMText) {
   if (block.marks) return block.marks
@@ -140,20 +74,29 @@ type Hit = {from:number,to:number}|null
 const matchEffect = StateEffect.define<Hit>()
 const focus = StateEffect.define<boolean>()
 const toggle = StateEffect.define<boolean>()
-function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean, focused:boolean, selection:SelectionRange,hit:Hit=null) {
+function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean,hit:Hit=null) {
   const ranges = []
+  const hidden = []
   for (const block of parsed.blocks) {
     const {from,to,html} = block
     if (html == null) continue
-    if (preview && !(hit && hit.from <= to && hit.to >= from) && !(focused && selection.from <= to && selection.to >= from)) {
-      ranges.push(Decoration.replace({block:true,widget:new Block(html,to-from)}).range(from,to))
-    } else if (preview && block.heading) {
-      ranges.push(Decoration.line({class:'editing-' + block.heading}).range(from))
-    } else if (block.fence || block.type === 'code_block') {
+    if (preview) {
+      const marks=editingMarks(block,doc,md)
+      for(const range of marks.styles) ranges.push(range)
+      for(const range of marks.hidden) {
+        if(hit && hit.from<range.to && hit.to>range.from) continue
+        hidden.push(range)
+        ranges.push(range)
+      }
+    }
+    if (block.fence || block.type === 'code_block') {
       if (preview) {
         const last = doc.lineAt(to).number
         for (let n = doc.lineAt(from).number; n <= last; n++) {
-          ranges.push(Decoration.line({class:'editing-code'}).range(doc.line(n).from))
+          const line=doc.line(n)
+          const first=line.from===from
+          const edge=(first?' code-first':'')+(n===last?' code-last':'')
+          ranges.push(Decoration.line({class:'editing-code'+edge}).range(line.from))
         }
       }
       if (block.fence) ranges.push(...codeMarks(block,doc))
@@ -162,7 +105,7 @@ function present(doc:CMText, parsed:ReturnType<typeof parse>, preview:boolean, f
   if (hit) ranges.push(hit.from===hit.to
     ? Decoration.widget({widget:new InsertionPoint()}).range(hit.from)
     : Decoration.mark({class:'searchHit'}).range(hit.from,hit.to))
-  return {...parsed,preview,focused,hit,decorations:Decoration.set(ranges,true)}
+  return {...parsed,preview,hit,atomic:Decoration.set(hidden,true),decorations:Decoration.set(ranges,true)}
 }
 
 const characterCount = StateField.define<number>({
@@ -171,21 +114,20 @@ const characterCount = StateField.define<number>({
 })
 
 const live = StateField.define<ReturnType<typeof present>>({
-  create(state) { return present(state.doc,parse(md,state.doc),true,false,state.selection.main) },
+  create(state) { return present(state.doc,parse(md,state.doc),true) },
   update(value,tr) {
-    let {preview,focused,hit} = value
+    let {preview,hit} = value
     if (tr.docChanged) hit = null
     for (const effect of tr.effects) {
       if (effect.is(matchEffect)) hit = effect.value
-      if (effect.is(focus)) focused = effect.value
       if (effect.is(toggle)) preview = effect.value
     }
-    if (hit===value.hit && !tr.docChanged && !tr.selection && preview === value.preview && focused === value.focused) return value
+    if (hit===value.hit && !tr.docChanged && preview === value.preview) return value
     const parsed = tr.docChanged ? updateMarkdown(md,value,tr) : value
-    if (!value.hit && tr.docChanged && parsed.plainEdit && preview === value.preview && focused === value.focused) {
-      return {...parsed,preview,focused,hit,decorations:value.decorations.map(tr.changes)}
+    if (!value.hit && tr.docChanged && parsed.plainEdit && preview === value.preview) {
+      return {...parsed,preview,hit,atomic:value.atomic.map(tr.changes),decorations:value.decorations.map(tr.changes)}
     }
-    return present(tr.newDoc,parsed,preview,focused,tr.newSelection.main,hit)
+    return present(tr.newDoc,parsed,preview,hit)
   },
   provide:field => EditorView.decorations.from(field,value => value.decorations)
 })
@@ -197,7 +139,52 @@ function typingCommand(edit:(state:EditorState,blocks:MarkdownBlock[],shift:bool
     return true
   }
 }
+function headingStart(state:EditorState) {
+  const {from,empty}=state.selection.main
+  if(!empty || !state.field(live).preview) return
+  const line=state.doc.lineAt(from)
+  const prefix=line.text.match(/^ {0,3}#{1,6}[ \t]+/)
+  if(!prefix) return
+  const blocks=state.field(live).blocks
+  const block=blocks.find(b=>b.from===line.from)
+  if(!block?.heading) return
+  let start=line.from+prefix[0].length
+  if(from>start) {
+    for(const pair of editingMarks(block,state.doc,md).pairs) {
+      if(pair.from===start) start=pair.start
+    }
+  }
+  if(from<=start) return styleLines(state,blocks)
+}
+
+function stepHeading(view:EditorView,delta:number) {
+  if(view.composing || view.state.readOnly) return false
+  const targets=headingStart(view.state)
+  if(!targets) return false
+  const level=targets[0].level+delta
+  if(level>6) return true
+  const titleTaken=level===1 && !canSetTitle(targets,view.state.field(live).outline)
+  view.dispatch(styleTransaction(view.state,targets,titleTaken?0:level))
+  return true
+}
+
+function erase(view:EditorView,forward:boolean) {
+  const {state}=view
+  if(view.composing || state.readOnly || !state.field(live).preview) return false
+  if(!forward && stepHeading(view,-1)) return true
+  const selection=state.selection.main
+  const block=state.field(live).blocks.find(b=>b.html && b.from<=selection.from && b.to>=selection.to)
+  if(!block) return false
+  const changes=inlineDeletion(state.doc,selection,editingMarks(block,state.doc,md).pairs,forward)
+  if(!changes) return false
+  if(changes.length) view.dispatch({changes,selection:{anchor:changes[0].from},scrollIntoView:true,
+    userEvent:forward?'delete.forward':'delete.backward'})
+  return true
+}
+
 const typingKeys = [
+  {key:'Backspace',run:(view:EditorView)=>erase(view,false)},
+  {key:'Delete',run:(view:EditorView)=>erase(view,true)},
   {key:'Enter',run:typingCommand(lineBreak,false),shift:typingCommand(lineBreak,true)},
   {key:'Tab',run:typingCommand(indentLines,false),shift:typingCommand(indentLines,true)}
 ]
@@ -214,10 +201,26 @@ export function createEditor(parent:HTMLElement, initial:string, onChange:()=>vo
   }
   const extensions = [
     EditorView.domEventObservers(repeatHandlers()),
+    EditorView.atomicRanges.of(view=>view.state.field(live).atomic),
+    EditorView.domEventHandlers({
+      keydown(event,view) {
+        return event.key==='#' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && stepHeading(view,1)
+      }
+    }),
+    EditorView.inputHandler.of((view,from,to,text)=>text==='#' && from===to && stepHeading(view,1)),
+    EditorState.transactionFilter.of(tr=>{
+      if(tr.docChanged || !tr.newSelection.main.empty ||
+        (!tr.selection && !tr.effects.some(e=>e.is(toggle)||e.is(focus)))) return tr
+      const target=headingStart(tr.state)?.[0]
+      if(!target || tr.newSelection.main.from>=target.to) return tr
+      const left=target.lineStart>0 && tr.isUserEvent('select') && !tr.isUserEvent('select.pointer') &&
+        tr.startState.selection.main.from===target.to
+      return [tr,{selection:{anchor:left?target.lineStart-1:target.to},sequential:true}]
+    }),
     EditorState.tabSize.of(4),
-    history(), keymap.of([...typingKeys,...historyKeymap,...defaultKeymap]), markdown({base:markdownLanguage}), syntaxHighlighting(colors),
-    EditorView.lineWrapping, placeholder('文章を入力してください。'),
-    EditorView.contentAttributes.of({'aria-label':'本文',spellcheck:'false'}),
+    codeFolding(),history(), keymap.of([...typingKeys,...historyKeymap,...defaultKeymap]), markdown({base:markdownLanguage}), syntaxHighlighting(colors),
+    EditorView.lineWrapping, placeholder(typeof VleetUI==='undefined'?'文章を入力してください。':VleetUI.t('文章を入力してください。')),
+    EditorView.contentAttributes.of({'aria-label':typeof VleetUI==='undefined'?'本文':VleetUI.t('本文'),spellcheck:'false',dir:'auto'}),
     characterCount, live, EditorView.editorAttributes.from(live, value => ({class:value.preview ? 'live-preview' : ''})),
     EditorView.focusChangeEffect.of((state,focused) => focus.of(focused)),
     EditorView.updateListener.of(update => {
@@ -239,7 +242,7 @@ export function createEditor(parent:HTMLElement, initial:string, onChange:()=>vo
       const enabled = this.preview
       view.contentDOM.blur()
       view.setState(saved.state)
-      view.dispatch({effects:[focus.of(false),toggle.of(enabled),saved.scroll]})
+      view.dispatch({effects:[toggle.of(enabled),saved.scroll]})
       reportStyle(view.state)
     },
     get endings() { return view.state.field(endings,false) },
@@ -248,6 +251,20 @@ export function createEditor(parent:HTMLElement, initial:string, onChange:()=>vo
     get value() { return view.state.doc.toString() },
     get exportHtml() { return exportHtml(md,view.state.doc.toString()) },
     get html() { return md.render(view.state.doc.toString()) },
+    headingPlacement(source:number,target:number,after:boolean) {
+      return placement(view.state.field(live).outline,source,target,after)
+    },
+    moveHeading(source:number,target:number,after:boolean) {
+      if(view.composing || view.state.readOnly) return
+      const items=view.state.field(live).outline
+      const plan=moveSection(view.state,items,source,target,after)
+      if(!plan) return
+      const tr=view.state.update(plan.spec)
+      const next=tr.state.field(live).outline
+      if(next.length!==items.length || next[plan.index]?.from!==tr.newSelection.main.head) return
+      view.dispatch(tr)
+      return plan.index
+    },
     get headings() { return view.state.field(live).outline },
     get preview() { return view.state.field(live).preview },
     set preview(enabled:boolean) { view.dispatch({effects:toggle.of(enabled)}) },
@@ -270,6 +287,34 @@ export function createEditor(parent:HTMLElement, initial:string, onChange:()=>vo
       if (!targets.length || (level === 1 && !canSetTitle(targets,this.headings))) return
       view.dispatch(styleTransaction(view.state,targets,level))
       view.focus()
+    },
+    table() {
+      const pos=this.cursor()
+      return view.state.field(live).blocks.find(b=>b.type==='table_open' && b.from<=pos && pos<=b.to)
+    },
+    foldSection() {
+      const items=this.headings
+      const index=items.findLastIndex(h=>h.from<=this.cursor())
+      const heading=items[index]
+      if(!heading)return false
+      const from=view.state.doc.lineAt(heading.from).to
+      const end=items.slice(index+1).find(h=>h.level<=heading.level)
+      const to=end?end.from-1:view.state.doc.length
+      if(to<=from)return false
+      let folded=false
+      foldedRanges(view.state).between(from,from,start=>{if(start===from)folded=true})
+      view.dispatch({effects:(folded?unfoldEffect:foldEffect).of({from,to}),selection:{anchor:from}})
+      view.focus()
+      return true
+    },
+    position() {
+      const {anchor,head}=view.state.selection.main
+      return {anchor,head,top:view.scrollDOM.scrollTop}
+    },
+    locate(point:{anchor:number,head:number,top:number}) {
+      const clamp=(n:number)=>Math.max(0,Math.min(view.state.doc.length,Math.trunc(n)||0))
+      view.dispatch({selection:{anchor:clamp(point.anchor),head:clamp(point.head)}})
+      view.scrollDOM.scrollTop=point.top
     },
     cursor() { return view.state.selection.main.from },
     selected() {

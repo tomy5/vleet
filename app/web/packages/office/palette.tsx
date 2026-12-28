@@ -73,7 +73,7 @@ export function Palette<S extends string>({ commands, labels, hint, onClose, run
             role="option"
             aria-selected={i === index}
             aria-disabled={disabled || undefined}
-            title={hint(c.shortcut)}
+            data-hint={embedded ? undefined : hint(c.shortcut)}
             aria-description={c.disabledReason ?? c.description}
             className={`palette-item${i === index ? " active" : ""}${disabled ? " disabled" : ""}`}
             onMouseMove={() => setActive(i)}

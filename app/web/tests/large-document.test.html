@@ -41,7 +41,7 @@ frame.onload = async () => {
     insert('追加😀')
     await until(() => find('#stats').textContent.startsWith('2000003 '))
     check(doc.title.includes('*'),'文頭に絵文字を含む文字を挿入')
-    const heading = find('#reader article h2')
+    const heading = find('#reader .editing-h2')
     const rect = heading.getBoundingClientRect()
     const point = {bubbles:true,clientX:rect.left+1,clientY:rect.top+8}
     heading.dispatchEvent(new win.MouseEvent('mousedown',point))

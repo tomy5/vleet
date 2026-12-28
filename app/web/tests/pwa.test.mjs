@@ -1,3 +1,4 @@
+import {brandSvg} from '@office/branding/generate'
 import {buildServiceWorker} from '@office/core/pwa-worker'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -86,7 +87,7 @@ test('Web版とPWAが同じページと配布ファイルを使う',() => {
   runInNewContext(worker,{self,URL,Request,caches})
   listeners.install({waitUntil:promise => {pending = promise}})
   return pending.then(() => {
-    for (const file of ['index.html','licenses.txt','src/pwa.js','src/searchWorker.js','src/search.css','vendor/pdf.min.js','vendor/word.min.js',...resources,...manifest.icons.map(icon => icon.src)]) {
+    for (const file of ['index.html','licenses.txt','src/pwa.js','src/git.js','src/searchWorker.js','src/search.css','vendor/pdf.min.js','vendor/word.min.js',...resources,...manifest.icons.map(icon => icon.src)]) {
       assert.ok(cached.has(scope+file),file)
     }
     for (const url of cached) assert.ok(readFileSync(new URL('../dist/'+url.slice(scope.length),import.meta.url)).length)
@@ -117,7 +118,7 @@ test('設定から本体、ライブラリ、同梱書体のライセンス全�
   assert.match(renderToStaticMarkup(createElement(App)),/href="licenses\.txt"/)
   const text = readFileSync('dist/licenses.txt','utf8')
   const files = ['../../LICENSE','../../NOTICE','node_modules/markdown-it/LICENSE']
-  for (const file of ['EDITOR-LICENSES','PDF-LICENSES','REACT-LICENSES','WORD-LICENSES','THIRD-PARTY']) {
+  for (const file of ['GIT-LICENSES','EDITOR-LICENSES','PDF-LICENSES','REACT-LICENSES','WORD-LICENSES','THIRD-PARTY']) {
     files.push('public/vendor/'+file+'.txt')
   }
   for (const font of ['outfit','inter','jetbrains-mono','noto-sans-jp','zen-old-mincho','zen-kaku-gothic-new']) {
@@ -131,4 +132,28 @@ test('同じファイル名でも配布内容が変わればキャッシュを�
   const first = {'index.html':'a','src/app.js':'bc'}
   assert.equal(version(first),version({...first}))
   assert.notEqual(version(first),version({'index.html':'ab','src/app.js':'c'}))
+})
+
+test('Vleet の紹介用 SVG と配信用 PNG はブランド原本と各用途に対応する', () => {
+  assert.equal(readFileSync('../../site/images/icon.svg','utf8'),brandSvg('vleet'))
+  for (const name of [32,128,180,192,512,'maskable']) {
+    const png = readFileSync('dist/assets/icons/'+name+'.png')
+    const size = name === 'maskable' ? 512 : name
+    assert.equal(png.readUInt32BE(16),size)
+    assert.equal(png.readUInt32BE(20),size)
+  }
+  assert.notDeepEqual(readFileSync('dist/assets/icons/maskable.png'),readFileSync('dist/assets/icons/512.png'))
+})
+
+test('新版の取得が途中で失敗しても旧キャッシュを削除しない',async()=>{
+  const listeners={}
+  let deleted=false
+  const self={registration:{scope},addEventListener:(type,fn)=>listeners[type]=fn}
+  const caches={open:async()=>({addAll:async()=>{throw Error('offline')}}),delete:()=>{deleted=true}}
+  const {source}=buildServiceWorker('pwa/sw.js',['index.html'])
+  runInNewContext(source,{self,caches,URL,Request})
+  let install
+  listeners.install({waitUntil:promise=>install=promise})
+  await assert.rejects(install,/offline/)
+  assert.equal(deleted,false)
 })

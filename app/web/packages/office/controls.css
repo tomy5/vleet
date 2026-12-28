@@ -162,3 +162,48 @@ body.resizing-panel {
   flex-wrap: wrap;
   gap: var(--office-gap);
 }
+
+.office-hint {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-width: min(380px, calc(100vw - 12px));
+  max-height: 35dvh;
+  overflow: hidden;
+}
+.office-hint kbd[hidden] { display: none; }
+.choice-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--office-dialog-radius);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 6px 24px var(--shadow-soft);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  font: inherit;
+}
+.choice-list:not(:popover-open) { display: none; }
+.choice-list button[role=option] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--office-radius);
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choice-list button[aria-selected]::before { content: ""; flex: none; width: 1.4em; }
+.choice-list button[aria-selected=true]::before { content: "✓"; }
+.choice-list button[role=option]:disabled { opacity: .5; }
+.choice-list button[role=option]:is(:focus, :enabled:hover) { background: var(--info-bg); }
+.choice-list button[role=option]:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }

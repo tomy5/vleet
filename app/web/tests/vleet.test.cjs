@@ -111,7 +111,7 @@ for (const mode of ['同じファイル','別タブ','復元失敗','既存','�
     const current = {filename:a.name,handle:a,raw:a.data,dirty:true}
     const ctx = {...files,DOMException,current,tabs:[current,{handle:b,raw:b.data}],saving:false,
       message:{set(){}},browserDialog:{},updateDraft(){},editor:{doc:'編集'},types:[],stats(){},tree:{clear(){}},recent(){},
-      alert:text=>ctx.warning=text,window:{showSaveFilePicker:async()=>{
+      VleetUI:{...files.VleetUI,notify:text=>ctx.warning=text},window:{showSaveFilePicker:async()=>{
         if (mode==='キャンセル') throw new DOMException('','AbortError')
         target.data=''
         return target
@@ -133,7 +133,7 @@ for (const mode of ['同じファイル','別タブ','復元失敗','既存','�
 test('見出しリンクは句読点を除き、重複と旧リンクを解決し、不明なら通知する',()=>{
   const reader = {}, app = readSite('src/app.js')
   const headings = ['1. 概要','1. 概要','API_v2 - 仕様！'].map((name,from)=>({name,from}))
-  const ctx = {$:()=>reader,editor:{headings,jump:from=>from},narrow:{},compact:{},Element:class {},alert:text=>ctx.notice=text}
+  const ctx = {$:()=>reader,editor:{headings,jump:from=>from},narrow:{},compact:{},Element:class {},VleetUI:{notify:text=>ctx.notice=text}}
   vm.runInNewContext(app.slice(app.indexOf('$("#reader").onclick'),app.indexOf('function togglePreview')),ctx)
   const click = href => reader.onclick({target:Object.assign(new ctx.Element(),{closest:()=>({getAttribute:()=>href})}),preventDefault(){}})
   assert.equal(click('#1-概要'),0)

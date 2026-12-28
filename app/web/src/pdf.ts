@@ -1,9 +1,10 @@
+import {callouts,isCallout} from './callouts.ts'
 import {unsupported} from './glyphs.ts'
 import pdf from 'pdfmake/build/pdfmake.js'
 import type {Alignment,ContentText,ContentTable,ContentStack,ContentColumns,ContentOrderedList,
   ContentUnorderedList,CustomTableLayout,TableCell,Style} from 'pdfmake/interfaces'
 
-type BlockContent = ContentText | ContentTable | ContentOrderedList | ContentUnorderedList
+type BlockContent = ContentColumns | import("pdfmake/interfaces").ContentImage | ContentText | ContentTable | ContentOrderedList | ContentUnorderedList
 type RunStyle = Style & {link?:string}
 type Margins = [number,number,number,number]
 
@@ -74,6 +75,7 @@ function runs(node:Node,style:RunStyle={}):ContentText[] {
   }
   if (!isElement(node)) return []
   switch (node.tagName) {
+    case 'IMG': return [{text:node.getAttribute('alt')||'[画像]',...style}]
     case 'BR': return [{text:'\n'}]
     case 'STRONG': style = {...style,bold:true}; break
     case 'EM': style = {...style,color:'#454545',italics:true}; break
@@ -137,6 +139,11 @@ function blocks(root:Element,headingFont:string):BlockContent[] {
     inline = []
   }
   for (const el of root.childNodes) {
+    if(isElement(el) && el.tagName==='IMG'){
+      flush()
+      result.push({image:el.getAttribute('src')!,fit:[420,440],margin:[0,6,0,9]})
+      continue
+    }
     if (el.nodeType === 3 && !el.textContent?.trim() && el.textContent?.includes('\n')) continue
     if (!isElement(el) || !/^(NAV|P|H[1-6]|UL|OL|BLOCKQUOTE|PRE|TABLE|HR)$/.test(el.tagName)) {
       inline.push(...runs(el))
@@ -146,7 +153,17 @@ function blocks(root:Element,headingFont:string):BlockContent[] {
     const margin:Margins = [0,0,0,9]
     switch (el.tagName) {
       case 'NAV': result.push(contents(el,headingFont)); break
-      case 'P': result.push({text:runs(el),preserveLeadingSpaces:true,margin}); break
+      case 'P':
+        if(el.classList.contains('callout-title')){
+          const kind=el.parentElement?.dataset.callout??''
+          const icon=el.querySelector('img')
+          if(isCallout(kind))result.push({
+            columns:[...(icon?[{image:icon.src,width:14}]:[]),{text:el.textContent!.trim(),bold:true,color:callouts[kind].ink}],
+            columnGap:5,margin:[0,0,0,5]
+          })
+        } else if(el.querySelector('img'))result.push(...blocks(el,headingFont))
+        else result.push({text:runs(el),preserveLeadingSpaces:true,margin})
+        break
       case 'UL': case 'OL': {
         const items = Array.from(el.children, (li):ContentStack => ({stack:blocks(li,headingFont),margin:[0,0,0,3]}))
         result.push(el.tagName === 'UL' ? {ul:items,margin} : {ol:items,start:(el as HTMLOListElement).start,margin})
@@ -156,8 +173,11 @@ function blocks(root:Element,headingFont:string):BlockContent[] {
         const stack = blocks(el,headingFont)
         const last = stack.at(-1)
         if (last && Array.isArray(last.margin) && last.margin.length === 4) last.margin[3] = 0
-        const cell = {stack,color:'#333333',fillColor:'#f5f5f5'}
-        result.push({table:{widths:['*'],body:[[cell]]},layout:quoteLayout,margin})
+        const kind=el.getAttribute('data-callout')??''
+        const theme=isCallout(kind)?callouts[kind]:undefined
+        const cell = {stack,color:theme?'#393b3e':'#333333',fillColor:theme?.fill??'#f5f5f5'}
+        const layout=theme?{...quoteLayout,vLineColor:()=>theme.ink}:quoteLayout
+        result.push({table:{widths:['*'],body:[[cell]]},layout,margin})
         break
       }
       case 'PRE': {
@@ -180,8 +200,9 @@ function blocks(root:Element,headingFont:string):BlockContent[] {
           text:runs(cell),wordBreak:'break-all',bold:cell.tagName === 'TH',fillColor:cell.tagName === 'TH' ? '#efefef' : undefined,
           alignment:(cell.style.textAlign || 'left') as Alignment
         })))
+        const widths=Array.from(table.querySelectorAll(':scope > colgroup > col'),col=>(col as HTMLTableColElement).style.width)
         if (body.length) result.push({table:{headerRows:table.tHead ? 1 : 0,
-          widths:body[0].map(() => '*'),body},layout:tableLayout,margin})
+          widths:widths.length===body[0].length ? widths : body[0].map(() => '*'),body},layout:tableLayout,margin})
         break
       }
       case 'HR':
@@ -204,7 +225,7 @@ function blocks(root:Element,headingFont:string):BlockContent[] {
   return result
 }
 
-export function createPDF(html:string,title:string,fonts:ExportFonts) {
+export async function createPDF(html:string,title:string,fonts:ExportFonts) {
   register(fonts.heading)
   register(fonts.body)
   const root = document.createElement('article')
@@ -212,7 +233,8 @@ export function createPDF(html:string,title:string,fonts:ExportFonts) {
   const missing = missingCharacters(root,fonts)
   if (missing.length) {
     const list = missing.map(c=>c+' (U+'+c.codePointAt(0)!.toString(16).toUpperCase()+')').join('、')
-    if (!confirm('PDF で表示できない文字があります。\n'+list+'\nこのまま書き出しますか？')) return
+    if (!await VleetUI.ask({title:'PDF に表示できない文字があります',action:'このまま書き出す',
+      message:'次の文字は PDF に表示されません。\n'+list})) return
   }
   return pdf.createPdf({
     info:{title,author:'Vleet'}, pageSize:'A4',pageMargins:[50,48,50,52],

@@ -26,6 +26,12 @@ async function writeMarkdown(handle:FileSystemFileHandle, contents:string, previ
     if (current !== previous) throw Error('File changed')
   }
   const check = previous === undefined ? undefined : checkVersion
-  if (check) await check()
-  await VleetUI.writeBrowserFile(handle, contents, check)
+  async function commit() {
+    if (check) await check()
+    await VleetUI.writeBrowserFile(handle, contents, check)
+  }
+  // Serialize ordinary saves across same-origin windows; the picker must retain user activation.
+  if (typeof navigator!=='undefined' && navigator.locks)
+    await navigator.locks.request('vleet-file-save',commit)
+  else await commit()
 }

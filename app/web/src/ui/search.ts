@@ -91,15 +91,20 @@ function setupSearch() {
     index = (index+delta+positions.length)%positions.length
     show()
   }
-  function replace(all:boolean) {
+  async function replace(all:boolean) {
     if (source!==editor.doc) return refresh()
     if (!positions.length) return
-    if (all && !confirm(positions.length+' 件をすべて置換しますか？')) return
+    if (all) {
+      const matches=positions
+      if (!await VleetUI.ask({title:'すべて置換しますか？',action:'すべて置換',
+        message:'この文書で一致した '+matches.length+' 件を置換します。1回の「元に戻す」で取り消せます。'})) return
+      if (source!==editor.doc || matches!==positions) return
+    }
     if (options.get().regex) return run(0,{index:all?'all':index,value})
     const from = positions[index]
     if (all) {
       if (positions.length*(value.length-query.value.length)>16_000_000) {
-        alert('置換結果が大きすぎます。条件を絞ってください。')
+        await VleetUI.notify('置換結果が大きすぎます。条件を絞ってください。','置換できません')
         return
       }
       const parts = []

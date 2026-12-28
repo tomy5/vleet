@@ -1,3 +1,4 @@
+import {isCallout} from './callouts.ts'
 import type {SyntaxNode} from '@lezer/common'
 import type {EditorState, ChangeSpec} from '@codemirror/state'
 import type {MarkdownBlock} from './model.ts'
@@ -141,11 +142,16 @@ export function formatContext(state:EditorState, blocks:MarkdownBlock[]) {
   for (const [key,re] of Object.entries(prefixes)) {
     if (lines.length && lines.every(l => re.test(l.text))) active.add(key)
   }
+  const quote=touched.length===1 && touched[0].type==='blockquote_open' ? touched[0] : undefined
+  if(quote?.callout){
+    active.delete('quote')
+    active.add('callout:'+quote.callout)
+  }
   if (fence) active.add('fence')
   for (const [key,[type]] of Object.entries(marks)) {
     if (enclosing(state,type,from,to) || markedParts(state,type,from,to)) active.add(key)
   }
-  return {first,last,lines,fence,code,table,active,empty}
+  return {first,last,lines,fence,code,table,active,empty,quote,mixedQuote:!quote&&touched.some(b=>b.type==='blockquote_open')}
 }
 
 function inlineTransaction(state:EditorState, key:keyof typeof marks, ctx:ReturnType<typeof formatContext>) {
@@ -206,11 +212,50 @@ function fenceTransaction(state:EditorState, ctx:ReturnType<typeof formatContext
     EditorSelection.single(anchor+offset,head+offset))
 }
 
+function calloutTransaction(state:EditorState,ctx:ReturnType<typeof formatContext>,kind:string) {
+  if(ctx.mixedQuote||(!isCallout(kind)&&kind!=='none'))return
+  const {doc}=state
+  const {quote,first,last}=ctx
+  const marker='> [!'+kind+']'
+  if(quote){
+    const header=doc.lineAt(quote.from)
+    if(!quote.callout)return kind==='none'?undefined:transaction(state,[{from:header.from,insert:marker+'\n'}])
+    if(kind!=='none'){
+      if(kind===quote.callout)return
+      const start=header.from+header.text.indexOf('[!')+2
+      return transaction(state,[{from:start,to:start+quote.callout.length,insert:kind}])
+    }
+    const edits:ChangeSpec[]=[{from:quote.from,to:Math.min(header.to+1,quote.to)}]
+    for(let n=header.number+1;n<=doc.lineAt(quote.to).number;n++){
+      const line=doc.line(n)
+      const prefix=line.text.match(/^ {0,3}>[ \t]?/)
+      if(prefix)edits.push({from:line.from,to:line.from+prefix[0].length})
+    }
+    return transaction(state,edits)
+  }
+  if(kind==='none')return
+  const edits:ChangeSpec[]=[]
+  const before=first.number>1 && doc.line(first.number-1).text.trim()?'\n':''
+  for(let n=first.number;n<=last.number;n++)
+    edits.push({from:doc.line(n).from,insert:(n===first.number?before+marker+'\n':'')+'> '})
+  // Prevent Markdown lazy continuation from absorbing the next unselected line.
+  const after=last.number<doc.lines && doc.line(last.number+1).text.trim()
+  if(!after)return transaction(state,edits)
+  const selection=state.selection.main.map(state.changes(edits),1)
+  edits.push({from:last.to,insert:'\n'})
+  return transaction(state,edits,EditorSelection.create([selection]))
+}
+
 export function formatTransaction(state:EditorState, blocks:MarkdownBlock[], key:string) {
   const ctx = formatContext(state,blocks)
   if (key in marks) return inlineTransaction(state,key as keyof typeof marks,ctx)
   if (key === 'fence') return fenceTransaction(state,ctx)
   if (ctx.code || ctx.table) return
+  if(key.startsWith('callout:'))return calloutTransaction(state,ctx,key.slice(8))
+  if(key==='quote' && ctx.quote?.callout){
+    const line=state.doc.lineAt(ctx.quote.from)
+    return transaction(state,[{from:line.from,to:Math.min(line.to+1,ctx.quote.to),insert:line.to===ctx.quote.to?'> ':''}])
+  }
   const remove = ctx.active.has(key)
   const edits = ctx.lines.map(({pos,text},i) => {
     const prefix = key === 'quote' ? prefixes.quote : /^([-+*]|\d+[.)])(?:[ \t]+|$)/
