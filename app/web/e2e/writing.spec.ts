@@ -130,6 +130,9 @@ test('表の画像がスクロール・リサイズ・編集の取り消し後�
     return page.screenshot({path:info.outputPath(name+'.png'),animations:'disabled',caret:'hide',
       clip:{x:first.x,y:first.y,width:first.width,height:last.y+last.height-first.y}})
   }
+  const contents=await page.evaluate(()=>editor.value)
+  const cells=()=>rows.evaluateAll(lines=>lines.flatMap(row=>[...row.querySelectorAll('.editing-cell')].map(cell=>cell.getBoundingClientRect().toJSON())))
+  const initialCells=await cells()
   const initialBounds=await rows.first().boundingBox()
   const original=await capture('initial')
   const scroller=page.locator('#reader .cm-scroller')
@@ -149,5 +152,10 @@ test('表の画像がスクロール・リサイズ・編集の取り消し後�
   await page.keyboard.insertText('遊歩道に続く長い橋')
   expect((await capture('edited')).equals(original)).toBe(false)
   await page.click('#undo')
+  await expect.poll(()=>page.evaluate(()=>editor.value)).toBe(contents)
+  await expect.poll(cells).toEqual(initialCells)
+  // Setting editor.value blurs the editor, whereas Undo focuses it. Compare the same state.
+  await page.locator('.cm-content').blur()
+  await page.mouse.move(0,0)
   expect((await capture('restored')).equals(original)).toBe(true)
 })

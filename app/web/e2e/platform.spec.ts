@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test'
 test('タッチ・キーボード、IME中の操作保護と混在文字の往復',async({page,hasTouch})=>{
   await page.goto('/dist/?lang=ja')
   const start=page.getByRole('button',{name:'新規作成'})
+  await page.evaluate(()=>document.fonts.ready)
   if(hasTouch)await start.tap()
   else await start.press('Enter')
   const body=page.locator('.cm-content')
