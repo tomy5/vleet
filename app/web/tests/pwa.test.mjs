@@ -1,7 +1,21 @@
+import {buildServiceWorker} from '@office/core/pwa-worker'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {registerHooks} from 'node:module'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+
+// 本番ビルドの alias と同様、共通部品と描画側で React の実体を揃える。
+const react = import.meta.resolve('react')
+const hook = registerHooks({
+  resolve(specifier,context,next) {
+    return specifier === 'react' ? {url:react,shortCircuit:true} : next(specifier,context)
+  }
+})
+const {App} = await import('../src/ui/view.tsx')
+hook.deregister()
 
 const source = path => readFileSync(new URL('../pwa/'+path,import.meta.url),'utf8')
 const scope = 'https://example.test/vleet/'
@@ -22,21 +36,22 @@ test('オフライン用の保存と更新をVleetの配布ファイルに限定
   const cached = new Set()
   const prefix = 'vleet:'+scope+':'
   const files = ['index.html','src/app.js','vendor/pdf.min.js','vendor/word.min.js']
+  const {source:worker,version} = buildServiceWorker('pwa/sw.js',files)
   let claimed = false
   const caches = {
     open:async name => {
-      assert.equal(name,prefix+'new')
+      assert.equal(name,prefix+version)
       return {addAll:async requests => requests.forEach(req => cached.add(req.url))}
     },
-    keys:async () => [prefix+'new',prefix+'old','vleet:https://example.test/other/:old','bluut'],
+    keys:async () => [prefix+version,prefix+'old','vleet:https://example.test/other/:old','bluut'],
     delete:async name => deleted.push(name),
-    match:async (key,opt) => opt.cacheName === prefix+'new' && cached.has(key) ? key : undefined
+    match:async (key,opt) => opt.cacheName === prefix+version && cached.has(key) ? key : undefined
   }
   const self = {
     registration:{scope},clients:{claim:async () => {claimed = true}},
     addEventListener:(type,fn) => {listeners[type] = fn}
   }
-  runInNewContext(source('sw.js'),{self,caches,URL,Request,__FILES__:files,__VERSION__:'new'})
+  runInNewContext(worker,{self,caches,URL,Request})
   function send(type,request) {
     let result
     const accept = promise => { result = promise }
@@ -71,10 +86,49 @@ test('Web版とPWAが同じページと配布ファイルを使う',() => {
   runInNewContext(worker,{self,URL,Request,caches})
   listeners.install({waitUntil:promise => {pending = promise}})
   return pending.then(() => {
-    for (const file of ['index.html','src/pwa.js','vendor/pdf.min.js','vendor/word.min.js',...resources,...manifest.icons.map(icon => icon.src)]) {
+    for (const file of ['index.html','licenses.txt','src/pwa.js','src/searchWorker.js','src/search.css','vendor/pdf.min.js','vendor/word.min.js',...resources,...manifest.icons.map(icon => icon.src)]) {
       assert.ok(cached.has(scope+file),file)
     }
     for (const url of cached) assert.ok(readFileSync(new URL('../dist/'+url.slice(scope.length),import.meta.url)).length)
     assert.ok(!cached.has(scope+'manifest.json') && !cached.has(scope+'src/background.js'))
   })
+})
+
+test('ハンドブックの目次・画像・書体はオフラインでも参照できる',()=>{
+  const read = path => readFileSync(new URL('../dist/'+path,import.meta.url),'utf8')
+  const page = 'docs/index.html'
+  const html = read(page)
+  const markup = renderToStaticMarkup(createElement(App))
+  assert.equal(markup.match(/href="docs\/index.html" target="_blank"/g)?.length,2)
+  assert.match(read('index.html'),/src="src\/view.js"/)
+  assert.ok(read('sw.js').includes('src/view.js'))
+  const worker = read('sw.js')
+  assert.ok(worker.includes(page))
+  for (const [,href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (href.startsWith('#')) assert.ok(html.includes('id="'+href.slice(1)+'"'),href)
+    else if (href!=='../') assert.ok(worker.includes(new URL(href,scope+page).href.slice(scope.length)),href)
+  }
+  for (const [,url] of read('docs/handbook.css').matchAll(/url\(([^)]+)\)/g)) {
+    assert.ok(worker.includes(new URL(url,scope+page).href.slice(scope.length)),url)
+  }
+})
+
+test('設定から本体、ライブラリ、同梱書体のライセンス全文を開ける',()=>{
+  assert.match(renderToStaticMarkup(createElement(App)),/href="licenses\.txt"/)
+  const text = readFileSync('dist/licenses.txt','utf8')
+  const files = ['../../LICENSE','../../NOTICE','node_modules/markdown-it/LICENSE']
+  for (const file of ['EDITOR-LICENSES','PDF-LICENSES','REACT-LICENSES','WORD-LICENSES','THIRD-PARTY']) {
+    files.push('public/vendor/'+file+'.txt')
+  }
+  for (const font of ['outfit','inter','jetbrains-mono','noto-sans-jp','zen-old-mincho','zen-kaku-gothic-new']) {
+    files.push('dist/vendor/'+font+'-LICENSE.txt')
+  }
+  for (const file of files) assert.ok(text.includes(readFileSync(file,'utf8').trim()),file)
+})
+
+test('同じファイル名でも配布内容が変わればキャッシュを更新する',()=>{
+  const version = data => buildServiceWorker('pwa/sw.js',Object.keys(data),name => data[name]).version
+  const first = {'index.html':'a','src/app.js':'bc'}
+  assert.equal(version(first),version({...first}))
+  assert.notEqual(version(first),version({'index.html':'ab','src/app.js':'c'}))
 })

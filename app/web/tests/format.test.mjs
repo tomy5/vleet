@@ -69,3 +69,62 @@ test('タイトルは単一行に限り、別の行に見出し1があれば指�
   assert.equal(canSetTitle([line,{lineStart:0}],[]),false)
   assert.equal(canSetTitle([line],[title,{level:1,from:0}]),false)
 })
+
+import {history,undo} from '@codemirror/commands'
+import {formatContext} from '../src/format.ts'
+
+for (const [doc,key,expected] of [
+  ['***bar***','italic','**bar**'],
+  ['**foo bar**','bold','**foo** bar'],
+  ['**bar baz**','bold','bar **baz**'],
+  ['**foo bar baz**','bold','**foo** bar **baz**'],
+  ['~~foo bar baz~~','strike','~~foo~~ bar ~~baz~~'],
+  ['***foo bar baz***','italic','***foo*** **bar** ***baz***']
+]) test('選択部分のみ解除 '+doc+' '+key,()=>{
+  const head = doc.indexOf('bar')
+  let state = EditorState.create({doc,selection:{anchor:head+3,head},extensions:[markdown({base:markdownLanguage}),history()]})
+  assert.ok(formatContext(state,[]).active.has(key))
+  state = apply(state,key)
+  assert.equal(state.doc.toString(),expected)
+  assert.equal(state.sliceDoc(state.selection.main.from,state.selection.main.to),'bar')
+  assert.ok(state.selection.main.anchor>state.selection.main.head)
+  assert.ok(!formatContext(state,[]).active.has(key))
+  assert.ok(undo({state,dispatch:tr=>state=tr.state}))
+  assert.equal(state.doc.toString(),doc)
+})
+
+const orders = ['bold','italic','strike'].flatMap((a,i,keys)=>{
+  const [b,c] = keys.filter(k=>k!==a)
+  return [[a,b,c],[a,c,b]]
+})
+test('3書式の適用・解除順36通り',()=>{
+  for (const add of orders) for (const remove of orders) {
+    let state = create('bar')
+    for (const k of add) state = apply(state,k)
+    const active = new Set(add)
+    for (const k of remove) {
+      assert.deepEqual(formatContext(state,[]).active,active)
+      state = apply(state,k)
+      active.delete(k)
+      assert.equal(state.sliceDoc(state.selection.main.from,state.selection.main.to),'bar')
+    }
+    assert.equal(state.doc.toString(),'bar')
+  }
+})
+
+import MarkdownIt from 'markdown-it'
+for (const [doc,selection,expected] of [
+  ['これは「重要」です','「重要」','これは「**重要**」です'],
+  ['売上（税込）です','売上（税込）','**売上**（**税込**）です'],
+  ['金額です。次','金額です。','**金額です**。次'],
+  ['前（注）本文','（注）本文','前（**注**）**本文**'],
+  ['「重要」','「重要」','**「重要」**']
+]) test('約物の前後で強調を往復 '+doc,()=>{
+  const start = doc.indexOf(selection)
+  const changed = apply(create(doc,start,start+selection.length),'bold')
+  assert.equal(changed.doc.toString(),expected)
+  const html = new MarkdownIt().renderInline(expected)
+  assert.ok(html.includes('<strong>') && !html.includes('*'))
+  assert.ok(formatContext(changed,[]).active.has('bold'))
+  assert.equal(apply(changed,'bold').doc.toString(),doc)
+})

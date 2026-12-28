@@ -36,10 +36,19 @@ async function run() {
   const menuBlocked = selector => !find(selector).dispatchEvent(new win.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}))
   check(menuBlocked('#startNew'),'起動画面の右クリックを抑止')
   check(!press('KeyT',{altKey:false}) && !press('KeyT',{isComposing:true}) && !count(),'ブラウザのタブとIMEに干渉しない')
+  const aria = selector => find(selector).getAttribute('aria-keyshortcuts')
+  const modifier = mac ? 'Meta' : 'Control'
+  check(aria('#startNew')===modifier+'+Alt+T '+modifier+'+Alt+N','新規タブの両方のキーを読み上げ')
+  check(aria('#redo')===(mac ? 'Meta+Shift+Z' : 'Control+Y Control+Shift+Z'),'OS 別のやり直しキー')
+  check(aria('#theme')===modifier+'+Alt+Shift+D Control+Shift+L','テーマの互換キーを読み上げ')
+  check(press('KeyL',{metaKey:false,ctrlKey:true,shiftKey:true,altKey:false}) &&
+    press('KeyD',{shiftKey:true}),'互換キーと共通キーでテーマを往復')
+  check(!press('KeyT',{metaKey:true,ctrlKey:true}) && !count(),'Ctrl と Meta の同時押しでは追加しない')
   press('KeyT',{key:'†'})
   press('KeyT',{repeat:true})
   check(count()===1,'Option付き入力と長押し')
-  press('KeyT')
+  check(press('',{key:'n'}) && count()===2,'code がなくても別名キーで新規タブを追加')
+  check(!mod('KeyP') && mod('KeyR'),'編集画面で印刷のみ許可')
   const second = find('[aria-selected=true][role=tab]')
   press('ArrowUp',{shiftKey:true})
   check(find('[role=tab]')===second,'タブを左へ移動')
@@ -58,10 +67,92 @@ async function run() {
   check(!tip.matches(':popover-open'),'カーソルを離すと非表示')
   press('KeyK',{altKey:false})
   press('KeyT')
+  check(mod('KeyP'),'ダイアログの印刷を抑止')
   check(find('#keys').open && count()===1,'一覧の表示中は背後にタブを追加しない')
   check(mod('KeyS') && mod('KeyR') && !mod('KeyZ'),'ダイアログではブラウザ操作を抑止し入力履歴を維持')
   find('#dismissKeys').click()
-  find('#tabStrip').dispatchEvent(new win.MouseEvent('dblclick'))
+
+  const settle = () => new Promise(resolve => win.setTimeout(resolve,0))
+  const query = () => find('#keys input[type=search]')
+  const selected = () => find('#commands [role=option][aria-selected=true]')?.textContent
+  const options = () => win.document.querySelectorAll('#commands [role=option]')
+  const filter = async text => {
+    // React の入力欄にも通常の文字入力と同じ変更を通知する。
+    const {set} = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')
+    set.call(query(),text)
+    query().dispatchEvent(new win.Event('input',{bubbles:true}))
+    await settle()
+  }
+  const paletteKey = async (key,isComposing=false) => {
+    win.document.activeElement.dispatchEvent(new win.KeyboardEvent('keydown',{
+      key,code:key,isComposing,bubbles:true,cancelable:true
+    }))
+    await settle()
+  }
+  mod('KeyK')
+  await settle()
+  check(find('#keys').open && win.document.activeElement===query(),'ショートカットで開いてすぐ操作を検索できる')
+  const initialCount = options().length
+  await filter('ｐｄｆ　保存')
+  check(options().length===1 && selected()?.includes('PDF で保存'),'全角・小文字・複数語で PDF 保存を検索')
+  await filter('太字')
+  check(find('#commands [role=option][aria-disabled=true]')?.textContent.includes('太字'),'文字未選択では太字が無効な候補として見える')
+  await filter('見出し２')
+  check(selected()?.includes('見出し2'),'全角数字で見出しを検索')
+  await filter('該当なしの操作名')
+  await paletteKey('Enter')
+  check(!options().length && find('#keys').open,'候補がないときは Enter で直前の候補を実行しない')
+  const preview = () => find('#preview').getAttribute('aria-pressed')
+  await filter('プレビュー')
+  check(selected()?.includes('プレビュー') && preview()==='true','プレビューを検索するだけでは表示を変えない')
+  await paletteKey('Enter',true)
+  check(find('#keys').open && preview()==='true','日本語入力の確定では操作を実行しない')
+  await paletteKey('Escape')
+  check(!find('#keys').open && preview()==='true','Escape で操作を実行せず閉じる')
+  mod('KeyK')
+  await settle()
+  check(query().value==='' && options().length===initialCount,'再表示時に絞り込みを解除')
+  await filter('プレビュー')
+  await paletteKey('Enter')
+  check(!find('#keys').open && preview()==='false','Enter でプレビューを切り替えて閉じる')
+  find('#preview').click()
+  mod('KeyK')
+  await settle()
+  await filter('パネル')
+  check(selected()?.includes('左パネル'),'検索時は先頭の候補を選択')
+  await paletteKey('ArrowDown')
+  check(selected()?.includes('右パネル'),'下矢印で次の候補へ移動')
+  await paletteKey('ArrowUp')
+  check(selected()?.includes('左パネル'),'上矢印で前の候補へ戻る')
+  await paletteKey('ArrowDown')
+  await paletteKey('Enter')
+  check(!find('#keys').open && !find('#sidebar').hidden && find('#styles').hidden,'選択した右パネルだけを閉じる')
+  find('#styleToggle').click()
+  for (const [side,id,key] of [['左','#sidebar','ArrowRight'],['右','#styles','ArrowLeft']]) {
+    const edge = find('[role=separator][aria-label="'+side+'パネルの幅"]')
+    const width = find(id).offsetWidth
+    edge.focus()
+    await paletteKey(key)
+    check(find(id).offsetWidth===width+16,side+'パネルの境界を矢印で移動')
+    await paletteKey(key==='ArrowRight'?'ArrowLeft':'ArrowRight')
+    const box = edge.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    check(win.document.elementFromPoint(x,box.top+30)===edge,side+'パネルの境界が操作できる')
+    // 合成イベントにはブラウザの実ポインターがないため capture だけを代替する。
+    const pointer = (type,clientX) => edge.dispatchEvent(new win.PointerEvent(type,{
+      clientX,pointerId:7,isPrimary:true,bubbles:true,cancelable:true
+    }))
+    edge.setPointerCapture = id => check(id===7,side+'パネルで押したポインターを追跡')
+    try {
+      pointer('pointerdown',x)
+      pointer('pointermove',x+(side==='左'?32:-32))
+      await settle()
+      check(find(id).offsetWidth===width+32,side+'パネルのドラッグ方向と移動量')
+      pointer('lostpointercapture',x)
+      check(!win.document.body.classList.contains('resizing-panel'),'幅調整を終了')
+    } finally { delete edge.setPointerCapture }
+  }
+  find('#tabStrip').dispatchEvent(new win.MouseEvent('dblclick',{bubbles:true}))
   check(count()===2,'余白のダブルクリック')
   find('#startSample').click()
   const font = selector => win.getComputedStyle(find(selector)).fontFamily
@@ -80,6 +171,9 @@ async function run() {
   check(find('#headingFont').length===2 && find('#bodyFont').length===2,'各2書体')
   check(find('#headingFont').value==='明朝体' && find('#bodyFont').value==='ゴシック体','初期設定は見出しが明朝体、本文がゴシック体')
   change('#headingFont','ゴシック体')
+  find('#cancelSettings').focus()
+  await paletteKey('ArrowRight')
+  check(win.document.activeElement===find('#applySettings'),'設定の操作ボタンを矢印で移動')
   check(font('#reader h1').includes(mincho) && !find('#applySettings').disabled,'適用まで書体は変わらない')
   find('#cancelSettings').click()
   find('#openSettings').click()

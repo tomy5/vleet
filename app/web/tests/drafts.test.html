@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vleet 下書きと複数画面</title>
+<pre id="result"></pre>
+<script>
+const output = document.querySelector('#result')
+const name = 'draft-'+crypto.randomUUID()+'.md'
+function check(ok,label) {
+  if (!ok) throw Error(label)
+  output.textContent += 'PASS '+label+'\n'
+}
+async function wait(test) {
+  for (let i=0;i<150;i++) {
+    if (await test()) return
+    await new Promise(resolve=>setTimeout(resolve,30))
+  }
+  throw Error(String(test))
+}
+async function page() {
+  const frame = document.createElement('iframe')
+  frame.width = 960
+  frame.height = 400
+  frame.src = '../dist/index.html'
+  await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame)})
+  const win = frame.contentWindow
+  const find = selector=>win.document.querySelector(selector)
+  const click = selector=>find(selector).click()
+  const row = ()=>[...win.document.querySelectorAll('#draftList .savedRow')].find(el=>el.querySelector('span').textContent===name)
+  const edit = async text=>{
+    const data = new DataTransfer()
+    data.items.add(new File([text],name))
+    find('#picker').files=data.files
+    find('#picker').dispatchEvent(new Event('change'))
+    await wait(()=>find('[role=tab]'))
+    click('[data-level="2"]')
+  }
+  return {frame,find,win,click,row,edit}
+}
+async function run() {
+  const a = await page(), b = await page()
+  const db = await new Promise((resolve,reject)=>{
+    const request = indexedDB.open('VleetDrafts')
+    request.onsuccess = ()=>resolve(request.result)
+    request.onerror = ()=>reject(request.error)
+  })
+  const records = ()=>new Promise(resolve=>{
+    const request = db.transaction('drafts').objectStore('drafts').getAll()
+    request.onsuccess = ()=>resolve(request.result.filter(d=>d.name===name))
+  })
+  await a.edit('ひとつめ')
+  await b.edit('ふたつめ')
+  await wait(async()=> (await records()).length===2)
+  check((await records()).some(d=>d.contents==='## ひとつめ'),'同名の下書きが別々に退避される')
+  a.click('#undo')
+  await wait(async()=> (await records()).length===1)
+  check((await records())[0].contents==='## ふたつめ','編集を元に戻すとその下書きだけ消える')
+  a.click('#redo')
+  a.click('#new')
+  await wait(async()=> (await records()).length===2)
+  a.frame.remove()
+  const c = await page()
+  await wait(c.row)
+  if (navigator.locks) check([...c.win.document.querySelectorAll('#draftList span')].filter(el=>el.textContent===name).length===1,'使用中の別画面の文書は復元候補に出さない')
+  c.row().querySelector('button').click()
+  await wait(()=>c.find('[role=tab]'))
+  check(c.win.document.title.includes('*') && c.find('#reader').textContent.includes('ひとつめ'),'復元した内容は未保存の別文書')
+  let text
+  c.win.showSaveFilePicker = async()=>({name,kind:'file',createWritable:async()=>({write:t=>text=t,close:async()=>{}})})
+  c.click('#save')
+  await wait(async()=> (await records()).length===1)
+  check(text==='## ひとつめ','保存後に退避データを削除')
+  b.win.confirm = ()=>true
+  b.click('.closeTab')
+  await wait(async()=> (await records()).length===0)
+  check(true,'明示的に閉じた文書の退避データを削除')
+  db.close()
+  output.textContent+='DONE'
+}
+run().catch(error=>output.textContent+='FAIL '+error.stack)
+</script>

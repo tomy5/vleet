@@ -1,3 +1,4 @@
+import {unsupported} from './glyphs.ts'
 import pdf from 'pdfmake/build/pdfmake.js'
 import type {Alignment,ContentText,ContentTable,ContentStack,ContentColumns,ContentOrderedList,
   ContentUnorderedList,CustomTableLayout,TableCell,Style} from 'pdfmake/interfaces'
@@ -32,10 +33,33 @@ const tableLayout = {
   paddingTop:() => 4, paddingBottom:() => 4, paddingLeft:() => 6, paddingRight:() => 6
 }
 
-// Keep Latin code monospaced and inherit the document font for Japanese.
+const monoChars = new Set(PDF_MONO_CHARS)
 function codeRuns(value:string) {
-  return value.split(/([\u0000-\u00ff\u2000-\u206f]+)/).filter(Boolean)
-    .map(text => /^[\u0000-\u00ff\u2000-\u206f]/.test(text) ? {text,font:'Mono'} : {text})
+  const parts:{text:string,font?:string}[] = []
+  for (const c of value) {
+    const font = monoChars.has(c) || c === '\n' ? 'Mono' : undefined
+    const last = parts.at(-1)
+    if (last && last.font === font) last.text += c
+    else parts.push(font ? {text:c,font} : {text:c})
+  }
+  return parts
+}
+
+function missingCharacters(root:Element,fonts:ExportFonts) {
+  const used = new Map<string,Set<string>>()
+  const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement!
+    const isHeading = parent.closest('h1,h2,h3,h4,h5,h6')
+    const bold = isHeading || parent.closest('strong,th')
+    const family = isHeading ? fonts.heading : fonts.body
+    const coverage = family.coverage[bold ? 'bold' : 'normal']
+    const chars = used.get(coverage) ?? new Set<string>()
+    used.set(coverage,chars)
+    const code = parent.closest('pre')
+    for (const c of node.textContent ?? '') if (!code || !monoChars.has(c)) chars.add(c)
+  }
+  return [...new Set([...used].flatMap(([coverage,chars])=>unsupported([...chars].join(''),coverage)))]
 }
 
 function isElement(node:Node):node is Element {
@@ -185,6 +209,11 @@ export function createPDF(html:string,title:string,fonts:ExportFonts) {
   register(fonts.body)
   const root = document.createElement('article')
   root.innerHTML = html
+  const missing = missingCharacters(root,fonts)
+  if (missing.length) {
+    const list = missing.map(c=>c+' (U+'+c.codePointAt(0)!.toString(16).toUpperCase()+')').join('、')
+    if (!confirm('PDF で表示できない文字があります。\n'+list+'\nこのまま書き出しますか？')) return
+  }
   return pdf.createPdf({
     info:{title,author:'Vleet'}, pageSize:'A4',pageMargins:[50,48,50,52],
     defaultStyle:{font:fonts.body.name,fontSize:11,lineHeight:1.35,color:'#393b3e'},

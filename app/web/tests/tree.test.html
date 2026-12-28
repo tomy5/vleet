@@ -1,20 +1,38 @@
 <!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="../dist/src/style.css">
-<script src="../dist/src/tree.js"></script>
-<header>テスト</header>
-<aside><div id="tree"></div></aside>
-<main></main>
+<pre></pre>
+<iframe src="../dist/index.html"></iframe>
 <script>
+document.querySelector('iframe').onload = async event => {
+const win = event.target.contentWindow
+const doc = win.document
 const files=['サンプル/README.md','サンプル/資料/議事録.md','サンプル/資料/画像.png','サンプル/資料/下書き/メモ.txt'].map(path => {
   const file = new File(['本文 '+path],path.split('/').pop())
   Object.defineProperty(file,'webkitRelativePath',{value:path})
   return file
 })
-const tree = createTree(document.querySelector('#tree'), async file => {
-  tree.clear()
-  document.querySelector('main').textContent = await file.text()
-  return true
-})
-tree.open(directoryFromFiles(files))
+const output = document.querySelector('pre')
+async function wait(condition) {
+  for(let n=0;n<100;n++) {
+    if (condition()) return
+    await new Promise(resolve=>setTimeout(resolve,30))
+  }
+  throw Error(String(condition))
+}
+try {
+  const data = new win.DataTransfer()
+  for(const file of files) data.items.add(file)
+  const input = doc.querySelector('#directory')
+  input.files = data.files
+  input.dispatchEvent(new win.Event('change',{bubbles:true}))
+  await wait(()=>doc.querySelector('#tree details details'))
+  doc.querySelector('#tree details details summary').click()
+  await wait(()=>doc.querySelector('#tree [title="議事録.md"]'))
+  if (doc.querySelector('#tree [title="画像.png"]')) throw Error('画像が表示されています')
+  doc.querySelector('#tree [title="議事録.md"]').click()
+  await wait(()=>doc.querySelector('#reader').textContent.includes('本文 サンプル/資料/議事録.md'))
+  output.textContent='PASS フォルダを展開し文書を選択 DONE'
+} catch(error) { output.textContent='FAIL '+error }
+}
 </script>

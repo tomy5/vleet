@@ -8,7 +8,9 @@
 <meta name="theme-color" content="#e5e5ea">
 <title>Vleet</title>
 <link rel="icon" href="assets/icons/32.png">
+<link rel="stylesheet" href="src/controls.css">
 <link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/search.css">
 <script defer src="vendor/markdown-it.umd.min.js"></script>
 <script defer src="src/files.js"></script>
 <script defer src="vendor/editor.min.js"></script>
@@ -17,139 +19,11 @@
 <script defer src="src/documents.js"></script>
 <script defer src="vendor/samples.js"></script>
 <script defer src="src/themes.js"></script>
+<script defer src="src/drafts.js"></script>
+<script defer src="src/search.js"></script>
+<script defer src="src/view.js"></script>
 <script defer src="src/app.js"></script>
 <script defer src="src/shortcuts.js"></script>
 <script defer src="src/pwa.js"></script>
 <body class="home">
-<svg hidden xmlns="http://www.w3.org/2000/svg">
-<defs>
-<g id="clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></g>
-<path id="panel" d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16"/>
-<path id="file" d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/>
-<g id="eye"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></g>
-<path id="code" d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>
-<path id="moon" d="M20.9 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 10.9 11Z"/>
-<g id="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></g>
-<path id="folder" d="M3 19V5h7l2 2h8v3M3 19l3-9h16l-3 9Z"/>
-<path id="list" d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>
-<path id="upload" d="M12 16V3M7 8l5-5 5 5M3 14v6h18v-6"/>
-<path id="lock" d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>
-<path id="saveIcon" d="M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8"/>
-<path id="book" d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
-<path id="undoIcon" d="m9 5-6 6 6 6M3 11h11a7 7 0 0 1 7 7v1"/>
-<path id="plus" d="M12 4v16M4 12h16"/>
-<path id="down" d="m6 9 6 6 6-6"/>
-</defs>
-</svg>
-<header>
-<button id="toggle" title="サイドバーの表示切替" aria-controls="sidebar"><svg><use href="#panel"/></svg></button>
-<button class="brand" title="起動画面に戻る"><img src="assets/icons/128.png" alt="">Vleet</button>
-<div id="tabStrip"><div id="tabs" role="tablist" aria-label="開いている文書"></div>
-<button id="new" aria-label="タブを追加"><svg><use href="#plus"/></svg></button>
-<div class="historyButtons" role="group" aria-label="編集履歴">
-<button id="undo" aria-label="元に戻す" disabled><svg><use href="#undoIcon"/></svg></button>
-<button id="redo" aria-label="やり直す" disabled><svg><use href="#undoIcon"/></svg></button>
-</div></div>
-<small id="browserBadge" hidden>ブラウザ内</small>
-<div class="modes">
-<button id="preview" aria-pressed="true" aria-label="プレビュー"><svg><use href="#eye"/></svg><span>プレビュー</span></button>
-</div>
-<button id="installApp" hidden>インストール</button>
-<button id="theme" aria-keyshortcuts="Control+Shift+L" title="ダークモード"><svg><use href="#moon"/></svg></button>
-<button class="open" title="ファイルを開く"><svg><use href="#folder"/></svg><span>開く</span></button>
-<div class="saveGroup">
-<button id="save" title="保存"><svg><use href="#saveIcon"/></svg><span>保存</span></button>
-<button id="more" title="保存方法" popovertarget="options"><svg><use href="#down"/></svg></button>
-<div id="options" popover>
-<button id="saveAs">名前を付けて保存</button>
-<button id="saveBrowser">ブラウザに保存</button>
-<label class="tocOption"><input type="checkbox" id="includeToc" checked>目次を付ける <small>Word・PDF</small></label>
-<button id="word">Word で保存 <small>.docx</small></button>
-<button id="pdf">PDF で保存 <small>.pdf</small></button>
-</div>
-</div>
-<input id="picker" multiple type="file" hidden accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain">
-<button id="styleToggle" aria-controls="styles"><svg><use href="#panel"/></svg></button>
-</header>
-<dialog id="browserDialog" aria-labelledby="browserHeading">
-<form id="browserForm">
-<h2 id="browserHeading">ブラウザに保存</h2>
-<label for="browserName">文書名</label>
-<input id="browserName" required maxlength="180" autocomplete="off" autofocus>
-<p>このブラウザの起動画面から開けます。サイトデータを消去すると、保存した文書も消えることがあります。</p>
-<p id="browserWarning" role="alert"></p>
-<div><button type="button" id="cancelBrowser">キャンセル</button><button id="confirmBrowser">保存</button></div>
-</form>
-</dialog>
-<aside id="sidebar">
-<button id="folderOpen"><svg><use href="#folder"/></svg>フォルダを開く</button>
-<input id="directory" type="file" hidden webkitdirectory multiple>
-<div id="tree"></div>
-<h2><svg><use href="#list"/></svg>目次</h2>
-<nav></nav>
-</aside>
-<main>
-<div id="reader" role="tabpanel"></div>
-<section id="start" aria-label="起動画面">
-<div class="welcome">
-<h1><img src="assets/icons/128.png" alt="">Vleet</h1>
-<button id="dropZone">
-<svg><use href="#upload"/></svg>
-<strong>ファイルまたはフォルダをドロップ</strong>
-<span>クリックしてファイルを選択</span>
-</button>
-<div class="actions">
-<button id="startNew"><svg><use href="#plus"/></svg>新規作成</button>
-<button id="startFile"><svg><use href="#file"/></svg>ファイルを開く</button>
-<button id="startFolder"><svg><use href="#folder"/></svg>フォルダを開く</button>
-</div>
-<button id="resume" title="編集に戻る" hidden></button>
-<button id="startSample"><svg><use href="#book"/></svg>サンプルを開く</button>
-<section id="library" hidden>
-<div class="recentTitle"><h2><svg><use href="#saveIcon"/></svg>ブラウザに保存した文書</h2></div>
-<div id="savedDocuments"></div>
-</section>
-<div class="recentTitle"><h2><svg><use href="#clock"/></svg>最近開いた項目</h2><button id="clearRecent" hidden>履歴を消去</button></div>
-<div id="recent"></div>
-<p id="empty">開いたファイルやフォルダがここに表示されます。</p>
-<small><svg><use href="#lock"/></svg>履歴はこのブラウザ内に保存されます</small>
-</div>
-</section>
-</main>
-<aside id="styles" aria-label="スタイル" hidden>
-<h2>スタイル</h2>
-<div id="characters" role="group" aria-label="文字の装飾">
-<button data-format="bold" title="太字" aria-label="太字"><b>B</b></button>
-<button data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button>
-<button data-format="strike" title="取り消し線" aria-label="取り消し線"><s>S</s></button>
-<button data-format="inline" title="インラインコード" aria-label="インラインコード"><svg><use href="#code"/></svg></button>
-</div>
-<div id="styleList"></div>
-<div id="blocks" role="group" aria-label="行の書式">
-<button data-format="bullet"><svg><use href="#list"/></svg>箇条書き</button>
-<button data-format="ordered"><span aria-hidden="true">1.</span>番号付きリスト</button>
-<button data-format="quote"><span aria-hidden="true">❝</span>引用</button>
-<button data-format="fence"><svg><use href="#code"/></svg>コードブロック</button>
-</div>
-</aside>
-<dialog id="settings" aria-labelledby="settingsTitle">
-<h2 id="settingsTitle">設定</h2>
-<p id="offlineStatus" role="status"></p>
-<h3>フォント</h3>
-<p>すべてのタブと、PDF・Wordの書き出しに適用されます。</p>
-<label>見出し<select id="headingFont"></select></label>
-<label>本文<select id="bodyFont"></select></label>
-<div><button id="cancelSettings">キャンセル</button><button id="applySettings">適用</button></div>
-</dialog>
-<dialog id="keys" aria-labelledby="keysTitle">
-<div><h2 id="keysTitle">ショートカット</h2><button id="dismissKeys" aria-label="閉じる">×</button></div>
-<div id="commands"></div>
-</dialog>
-<article id="printDocument"></article>
-<footer><span id="stats"></span><span role="status" id="message"></span><button id="helpKeys" aria-label="ショートカット"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2M9 9h.2M13 9h.2M17 9h.2M5 12h.2M9 12h.2M13 12h.2M17 12h.2M8 15h8"/></svg></button>
-<button id="openSettings" title="設定" aria-label="設定" aria-haspopup="dialog" aria-controls="settings">
-<svg><circle cx="12" cy="12" r="3.4"/><path d="M10 2h4l.6 2.6 2.2 1.2 2.5-.7 2 3.5-1.9 1.8v3.2l1.9 1.8-2 3.5-2.5-.7-2.2 1.2L14 22h-4l-.6-2.6-2.2-1.2-2.5.7-2-3.5 1.9-1.8v-3.2L2.7 8.6l2-3.5 2.5.7 2.2-1.2Z"/></svg>
-</button>
-<span><svg><use href="#lock"/></svg>ローカル処理</span></footer>
-<div id="shortcutHint" role="tooltip" popover="manual"><span></span><kbd></kbd></div>
 </body></html>
