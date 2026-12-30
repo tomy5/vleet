@@ -25,4 +25,4 @@ Vleet で GitHub の Pull・Push を押すと、指定したリポジトリ名�
 
 Web 版・PWA は起動や更新の際にアプリ本体、書体、ヘルプなどを配信元から取得します。デスクトップ版では更新の確認や取得で通信します。外部リンクを開くと移動先のサイトに接続します。配信元や移動先では、IP アドレスなどの接続情報が記録される場合があります。
 
-詳しい保存条件は [Bluut の自動復旧](https://github.com/tomy5/bluut/security/policy) と [Vleet の自動退避](../README.md#下書きの自動退避) をご覧ください。安全上の問題は[非公開の報告窓口](SECURITY.md)へお知らせください。
+詳しい保存条件は [Bluut の自動復旧](https://github.com/tomy5/bluut/security/policy) と [Vleet の自動退避](../README.ja.md#下書きの自動退避) をご覧ください。安全上の問題は[非公開の報告窓口](SECURITY.md)へお知らせください。
