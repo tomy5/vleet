@@ -8,9 +8,9 @@
 
 Vleet は、Markdown を読みながら同じ画面で書き直せるブラウザ用エディターです。手元のファイルやフォルダをそのまま開けます。
 
-[Web版を開く](https://tomy5.github.io/vleet/) — そのままブラウザで使えます。アプリとして起動したい場合は、同じページから PWA をインストールできます。
+[Web版を開く](https://unhurriedhelix129.github.io/vleet/) — そのままブラウザで使えます。アプリとして起動したい場合は、同じページから PWA をインストールできます。
 
-[はじめての Vleet（ハンドブック）](https://tomy5.github.io/vleet/docs/index.html) では、短いお知らせを書き、保存して PDF や Word で渡すまでを紹介します。起動画面と編集画面の「設定」からも開けます。
+[はじめての Vleet（ハンドブック）](https://unhurriedhelix129.github.io/vleet/docs/index.html) では、短いお知らせを書き、保存して PDF や Word で渡すまでを紹介します。起動画面と編集画面の「設定」からも開けます。
 
 ## アプリとして使う（PWA）
 
@@ -251,7 +251,7 @@ Word のページ番号には見出しを参照するフィールドを使いま
 
 Vleet は [Apache License 2.0](LICENSE) で提供します。[著作権表示](NOTICE) と同梱ライブラリ・フォントの利用条件は、編集画面の「設定」→「ライセンス」からオフラインでも確認できます。
 
-[脆弱性の非公開報告](https://github.com/tomy5/vleet/security/advisories/new) ・ [セキュリティポリシー](.github/SECURITY.md) ・ [端末に残るデータと削除方法](.github/PRIVACY.md)
+[脆弱性の非公開報告](https://github.com/unhurriedhelix129/vleet/security/advisories/new) ・ [セキュリティポリシー](.github/SECURITY.md) ・ [端末に残るデータと削除方法](.github/PRIVACY.md)
 
 ## データの扱い
 
