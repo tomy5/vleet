@@ -8,7 +8,7 @@
 
 Vleet is a browser-based Markdown editor. Open a file or folder on your device and edit the formatted text directly on the page. Switch to the Markdown source whenever you need it.
 
-[Open Vleet](https://unhurriedhelix129.github.io/vleet/) · [Getting started handbook (Japanese)](https://unhurriedhelix129.github.io/vleet/docs/index.html) · [Development guide (Japanese)](docs/README.md)
+[Open Vleet](https://tomiz129.github.io/vleet/) · [Getting started handbook (Japanese)](https://tomiz129.github.io/vleet/docs/index.html) · [Development guide (Japanese)](docs/README.md)
 
 [Editing](#editing) · [Files and folders](#files-and-folders) · [Saving and recovery](#saving-and-recovery) · [Word and PDF](#word-and-pdf) · [Version history](#version-history) · [Keyboard shortcuts](#keyboard-shortcuts) · [Privacy](#privacy)
 
@@ -256,7 +256,7 @@ Vleet processes documents in your browser. Saved browser documents and drafts us
 
 Raw HTML appears as text. Vleet does not fetch remote images automatically. External links open when you click them. Relative paths stay within the selected folder. See [GitHub sync](#sync-with-github) for what you share when pushing a branch.
 
-[Local data and how to remove it](.github/PRIVACY.md) · [Security policy](.github/SECURITY.md) · [Report a vulnerability privately](https://github.com/unhurriedhelix129/vleet/security/advisories/new)
+[Local data and how to remove it](.github/PRIVACY.md) · [Security policy](.github/SECURITY.md) · [Report a vulnerability privately](https://github.com/tomiz129/vleet/security/advisories/new)
 
 ## Development
 
